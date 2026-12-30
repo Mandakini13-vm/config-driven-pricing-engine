@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "currency": "INR",
+  "institute_state": "KA",
+  "stacking_mode": "COMPOUND",
+  "conflict_strategy": "PRIORITY",
+  "round_final_to_rupee": false,
+  "max_total_discount_percent": "60",
+  "max_total_discount_amount": "40000.00",
+  "default_gst_slab_id": "gst_online_coaching_18",
+  "gst_slabs": [
+    {
+      "id": "gst_printed_books_0",
+      "name": "Printed Study Books (Exempt)",
+      "hsn_sac": "4901",
+      "rate_percent": "0",
+      "categories": ["printed_books", "books"]
+    },
+    {
+      "id": "gst_ebooks_notes_5",
+      "name": "Digital Notes & Question Banks",
+      "hsn_sac": "490199",
+      "rate_percent": "5",
+      "categories": ["ebooks", "digital_notes"]
+    },
+    {
+      "id": "gst_hybrid_kit_12",
+      "name": "Hybrid Study Kit & Tablet Bundle",
+      "hsn_sac": "8523",
+      "rate_percent": "12",
+      "categories": ["hybrid_kit"]
+    },
+    {
+      "id": "gst_online_coaching_18",
+      "name": "Online Coaching & Test Series",
+      "hsn_sac": "999293",
+      "rate_percent": "18",
+      "categories": ["online_coaching", "test_series", "mentorship"]
+    }
+  ],
+  "discount_rules": [
+    {
+      "id": "gate_launch_15",
+      "name": "GATE 2027 Batch Launch Offer",
+      "kind": "PERCENT",
+      "value": "15",
+      "scope": "LINE_ITEM",
+      "priority": 10,
+      "stackable": true,
+      "conditions": {
+        "exams": ["GATE"],
+        "course_types": ["full_course"]
+      }
+    },
+    {
+      "id": "upi_flat_500",
+      "name": "UPI Instant Payment Offer",
+      "kind": "FLAT",
+      "value": "500.00",
+      "scope": "CART",
+      "priority": 20,
+      "stackable": true,
+      "conditions": {
+        "payment_modes": ["UPI"],
+        "min_cart_subtotal": "5000.00"
+      }
+    }
+  ],
+  "coupon_rules": [
+    {
+      "id": "coupon_cat20",
+      "code": "CAT20",
+      "name": "CAT Exam Prep 20% Off (up to Rs 4,000)",
+      "kind": "PERCENT",
+      "value": "20",
+      "scope": "CART",
+      "priority": 30,
+      "stackable": true,
+      "exclusivity_group": "promo_coupon",
+      "max_discount": "4000.00",
+      "conditions": {
+        "exams": ["CAT"],
+        "min_cart_subtotal": "5000.00"
+      }
+    }
+  ]
+}

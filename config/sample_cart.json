@@ -1,0 +1,33 @@
+{
+  "billing_state": "RJ",
+  "payment_mode": "UPI",
+  "quoted_at": "2026-06-15T10:30:00+05:30",
+  "student": {
+    "student_id": "STU-JEE-2027-001",
+    "is_first_time_buyer": true,
+    "segments": []
+  },
+  "coupons": ["WELCOME10", "BOOKS200"],
+  "items": [
+    {
+      "item_id": "JEE-2027-LIVE",
+      "name": "JEE Advanced 2027 Live Batch",
+      "exam": "JEE",
+      "course_type": "full_course",
+      "category": "online_coaching",
+      "unit_price": "45000.00",
+      "quantity": 1,
+      "tax_inclusive": false
+    },
+    {
+      "item_id": "JEE-BOOKS-12",
+      "name": "JEE Printed Study Modules (12 Vols)",
+      "exam": "JEE",
+      "course_type": "study_material",
+      "category": "printed_books",
+      "unit_price": "5000.00",
+      "quantity": 1,
+      "tax_inclusive": false
+    }
+  ]
+}
