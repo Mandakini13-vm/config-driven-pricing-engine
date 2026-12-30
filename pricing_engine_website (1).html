@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EdTech Pricing Engine — Interactive Workbench</title>
+  <meta name="description" content="Interactive config-driven pricing engine for Indian EdTech competitive exams with exact paisa arithmetic, stacked discounts, GST slabs, coupon exclusivity, and 7-year soft-delete retention." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .tab-btn { position: relative; transition: color 0.15s ease, background-color 0.15s ease; }
+    .tab-btn[aria-selected="true"] {
+      color: var(--primary);
+      border-bottom: 2px solid var(--primary);
+      font-weight: 600;
+    }
+    .tab-btn[aria-selected="false"] {
+      color: var(--muted-foreground);
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn[aria-selected="false"]:hover { color: var(--foreground); }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    textarea.code-editor { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; tab-size: 2; }
+    .toast { animation: slideUp 0.2s ease-out; }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .bar-seg { transition: width 0.28s ease; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[var(--card)] border-b border-[var(--border)]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">
+            PE
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight leading-tight truncate">
+              EdTech Pricing Engine
+            </h1>
+            <p class="text-xs text-[var(--muted-foreground)] truncate">
+              Exact paisa math (BigInt) · Stacked discounts · GST slabs · 7-yr soft-delete retention
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="config-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] tabular-nums">
+            <span class="w-2 h-2 rounded-full bg-[var(--success)]"></span>
+            Config <span id="header-checksum" class="font-mono text-[var(--code-foreground)]">default</span>
+          </span>
+          <a href="https://github.com/Mahera-1704/config-driven-pricing-engine" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] hover:bg-[var(--background)] transition-colors text-[var(--foreground)]">
+            GitHub
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M7 17L17 7M7 7h10v10"/>
+            </svg>
+          </a>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <nav class="flex items-center gap-1 sm:gap-4 overflow-x-auto whitespace-nowrap -mb-px" role="tablist" aria-label="Pricing Engine Sections">
+        <button id="tab-simulator" role="tab" aria-selected="true" aria-controls="panel-simulator"
+                class="tab-btn px-3 py-2.5 text-xs sm:text-sm cursor-pointer">
+          Pricing Simulator
+        </button>
+        <button id="tab-config" role="tab" aria-selected="false" aria-controls="panel-config"
+                class="tab-btn px-3 py-2.5 text-xs sm:text-sm cursor-pointer">
+          Rule Config Editor
+        </button>
+        <button id="tab-retention" role="tab" aria-selected="false" aria-controls="panel-retention"
+                class="tab-btn px-3 py-2.5 text-xs sm:text-sm cursor-pointer">
+          Retention &amp; Audit (7-Yr)
+          <span id="retention-deleted-count" class="ml-1.5 hidden px-1.5 py-0.5 rounded-full text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--warning)] tabular-nums">0</span>
+        </button>
+        <button id="tab-docs" role="tab" aria-selected="false" aria-controls="panel-docs"
+                class="tab-btn px-3 py-2.5 text-xs sm:text-sm cursor-pointer">
+          Design &amp; Test Suite (45/45)
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ================= TAB 1: PRICING SIMULATOR ================= -->
+    <section id="panel-simulator" role="tabpanel" aria-labelledby="tab-simulator" class="fade-in">
+      <!-- Scenario Presets -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-4 border-b border-[var(--border)]">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Load scenario:</span>
+          <button id="preset-jee" class="preset-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer transition-colors">
+            JEE + Printed Books (Sample)
+          </button>
+          <button id="preset-neet-topper" class="preset-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer transition-colors">
+            NEET AIR Topper (Exclusive)
+          </button>
+          <button id="preset-upsc-group" class="preset-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer transition-colors">
+            UPSC Group Conflict
+          </button>
+          <button id="preset-workshop" class="preset-btn px-2.5 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer transition-colors">
+            Workshop Slab Drop (18% → 5%)
+          </button>
+        </div>
+        <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
+          <span>Zero floating-point error:</span>
+          <span class="font-mono text-[var(--code-foreground)] font-medium">BigInt paisa</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left Controls (5 cols) -->
+        <div class="lg:col-span-5 space-y-4 min-w-0">
+
+          <!-- Catalog Quick Add -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <h2 class="text-sm font-semibold">Course &amp; Material Catalog</h2>
+              <button id="btn-toggle-custom-item" class="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer">
+                + Custom Item
+              </button>
+            </div>
+            <div id="catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+            <!-- Collapsible Custom Item Form -->
+            <form id="custom-item-form" class="hidden mt-3 pt-3 border-t border-[var(--border)] space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <input id="ci-name" type="text" placeholder="Item name" required
+                       class="col-span-2 px-2.5 py-1.5 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)]" />
+                <select id="ci-exam" class="px-2.5 py-1.5 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="JEE">JEE</option>
+                  <option value="NEET">NEET</option>
+                  <option value="UPSC">UPSC</option>
+                  <option value="CAT">CAT</option>
+                  <option value="GATE">GATE</option>
+                  <option value="CLAT">CLAT</option>
+                </select>
+                <select id="ci-category" class="px-2.5 py-1.5 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="online_coaching">online_coaching (18%)</option>
+                  <option value="test_series">test_series (18%)</option>
+                  <option value="hybrid_kit">hybrid_kit (12%)</option>
+                  <option value="ebooks">ebooks (5%)</option>
+                  <option value="printed_books">printed_books (0%)</option>
+                  <option value="workshop">workshop (5%/18%)</option>
+                  <option value="law_bare_acts">law_bare_acts (3%)</option>
+                </select>
+                <select id="ci-type" class="px-2.5 py-1.5 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="full_course">full_course</option>
+                  <option value="crash_course">crash_course</option>
+                  <option value="test_series">test_series</option>
+                  <option value="mentorship">mentorship</option>
+                  <option value="study_material">study_material</option>
+                  <option value="workshop">workshop</option>
+                </select>
+                <input id="ci-price" type="text" inputmode="decimal" placeholder="Price (e.g. 1999.99)" required
+                       class="px-2.5 py-1.5 rounded-md text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] font-mono placeholder-[var(--placeholder)]" />
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-1.5 text-xs text-[var(--muted-foreground)] cursor-pointer">
+                  <input id="ci-inclusive" type="checkbox" class="accent-[var(--primary)]" />
+                  GST-inclusive MRP
+                </label>
+                <button type="submit" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                  Add to Cart
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Cart Items -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold">Cart Items (<span id="cart-count" class="tabular-nums">0</span>)</h2>
+              <button id="btn-clear-cart" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer">
+                Clear
+              </button>
+            </div>
+            <div id="cart-items-list" class="space-y-2"></div>
+          </div>
+
+          <!-- Student & Checkout Context -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <h2 class="text-sm font-semibold">Student &amp; Engine Context</h2>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <label class="space-y-1">
+                <span class="text-[var(--muted-foreground)] block">Billing State (Inst: <span id="inst-state-label" class="font-mono">KA</span>)</span>
+                <select id="ctx-state" class="w-full px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="KA">KA — Karnataka (Intra-state)</option>
+                  <option value="RJ">RJ — Rajasthan (Inter-state)</option>
+                  <option value="MH">MH — Maharashtra (Inter-state)</option>
+                  <option value="DL">DL — Delhi (Inter-state)</option>
+                  <option value="TN">TN — Tamil Nadu (Inter-state)</option>
+                  <option value="UP">UP — Uttar Pradesh (Inter-state)</option>
+                </select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[var(--muted-foreground)] block">Payment Mode</span>
+                <select id="ctx-payment" class="w-full px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="UPI">UPI</option>
+                  <option value="NETBANKING">NETBANKING</option>
+                  <option value="CARD">CARD</option>
+                  <option value="EMI">EMI</option>
+                </select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[var(--muted-foreground)] block">Stacking Mode</span>
+                <select id="ctx-stacking" class="w-full px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="COMPOUND">COMPOUND</option>
+                  <option value="ADDITIVE">ADDITIVE</option>
+                </select>
+              </label>
+              <label class="space-y-1">
+                <span class="text-[var(--muted-foreground)] block">Conflict Strategy</span>
+                <select id="ctx-conflict" class="w-full px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+                  <option value="PRIORITY">PRIORITY</option>
+                  <option value="BEST_FOR_CUSTOMER">BEST_FOR_CUSTOMER</option>
+                </select>
+              </label>
+              <label class="space-y-1 col-span-2">
+                <span class="text-[var(--muted-foreground)] block">Quote Date (tests rule validity windows)</span>
+                <input id="ctx-date" type="date" class="w-full px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]" />
+              </label>
+            </div>
+
+            <div class="flex flex-wrap gap-x-4 gap-y-2 pt-1 text-xs">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="ctx-first-time" type="checkbox" class="accent-[var(--primary)]" />
+                First-time buyer
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="ctx-seg-merit" type="checkbox" class="accent-[var(--primary)]" />
+                <span class="font-mono text-[var(--code-foreground)]">merit_top_1_pct</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="ctx-seg-air" type="checkbox" class="accent-[var(--primary)]" />
+                <span class="font-mono text-[var(--code-foreground)]">air_top_500</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                <input id="ctx-round-rupee" type="checkbox" class="accent-[var(--primary)]" />
+                Whole-rupee round-off
+              </label>
+            </div>
+
+            <!-- Coupons -->
+            <div class="pt-3 border-t border-[var(--border)] space-y-2">
+              <label for="coupon-input" class="text-xs font-medium block">Apply Coupons</label>
+              <div class="flex gap-2">
+                <input id="coupon-input" type="text" placeholder="e.g. WELCOME10"
+                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-md text-xs font-mono uppercase bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)]" />
+                <button id="btn-add-coupon" type="button"
+                        class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)] hover:opacity-90 cursor-pointer shrink-0">
+                  Apply
+                </button>
+              </div>
+              <div id="active-coupon-chips" class="flex flex-wrap gap-1.5"></div>
+              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                <span class="text-xs text-[var(--muted-foreground)]">Quick toggle:</span>
+                <div id="available-coupon-chips" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Live Tax Invoice (7 cols) -->
+        <div class="lg:col-span-7 space-y-4 min-w-0">
+
+          <!-- Grand Total Summary Card -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+            <div class="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-[var(--border)]">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-xs uppercase tracking-wider font-semibold text-[var(--muted-foreground)]">Grand Total Payable</span>
+                  <span id="supply-type-badge" class="px-2 py-0.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                    Inter-state (IGST)
+                  </span>
+                </div>
+                <div id="out-grand-total" class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums">₹0.00</div>
+                <p id="out-savings-line" class="text-xs text-[var(--success)] font-medium mt-1 tabular-nums"></p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-record-quote" class="px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+                  Issue &amp; Retain (7-Yr)
+                </button>
+                <button id="btn-export-json" class="px-3 py-2 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+                  Export JSON
+                </button>
+              </div>
+            </div>
+
+            <!-- Totals Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4">
+              <div>
+                <div class="text-xs text-[var(--muted-foreground)]">Subtotal (ex-tax)</div>
+                <div id="out-subtotal" class="text-sm font-semibold tabular-nums mt-0.5">₹0.00</div>
+              </div>
+              <div>
+                <div class="text-xs text-[var(--muted-foreground)]">Total Discount</div>
+                <div id="out-discount" class="text-sm font-semibold tabular-nums text-[var(--success)] mt-0.5">-₹0.00</div>
+              </div>
+              <div>
+                <div class="text-xs text-[var(--muted-foreground)]">Taxable Value</div>
+                <div id="out-taxable" class="text-sm font-semibold tabular-nums mt-0.5">₹0.00</div>
+              </div>
+              <div>
+                <div class="text-xs text-[var(--muted-foreground)]">Total GST</div>
+                <div id="out-tax" class="text-sm font-semibold tabular-nums mt-0.5">₹0.00</div>
+              </div>
+            </div>
+
+            <!-- Proportion Visual Bar -->
+            <div class="mt-4 pt-3 border-t border-[var(--border)]">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] mb-1.5">
+                <span>Value composition vs gross subtotal + tax</span>
+                <span id="out-tax-split" class="font-mono tabular-nums">CGST ₹0.00 · SGST ₹0.00 · IGST ₹0.00</span>
+              </div>
+              <div class="h-2.5 w-full rounded-full overflow-hidden bg-[var(--background)] border border-[var(--border)] flex">
+                <div id="bar-taxable" class="bar-seg h-full bg-[var(--chart-1)]" style="width: 0%" title="Taxable value"></div>
+                <div id="bar-tax" class="bar-seg h-full bg-[var(--chart-2)]" style="width: 0%" title="GST"></div>
+                <div id="bar-discount" class="bar-seg h-full bg-[var(--chart-3)]" style="width: 0%" title="Discount saved"></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-xs text-[var(--muted-foreground)]">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-1)]"></span>Taxable</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-2)]"></span>GST</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[var(--chart-3)]"></span>Saved</span>
+                <span id="out-round-off" class="ml-auto font-mono tabular-nums">Round-off: ₹0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Line Item Breakdown Table -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between gap-2">
+              <h2 class="text-sm font-semibold">GST &amp; Pro-Rata Allocation Breakdown</h2>
+              <span class="text-xs text-[var(--muted-foreground)]">Largest Remainder Method</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <tr>
+                    <th class="px-3.5 py-2.5 font-medium">Item / HSN</th>
+                    <th class="px-3 py-2.5 font-medium text-right">Gross</th>
+                    <th class="px-3 py-2.5 font-medium text-right">Discount</th>
+                    <th class="px-3 py-2.5 font-medium text-right">Taxable</th>
+                    <th class="px-3 py-2.5 font-medium text-right">GST Slab</th>
+                    <th class="px-3 py-2.5 font-medium text-right">Tax</th>
+                    <th class="px-3.5 py-2.5 font-medium text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="out-lines-tbody" class="divide-y divide-[var(--border)] tabular-nums"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Applied & Rejected Rules -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold">Applied Rules</h3>
+                <span id="out-applied-count" class="text-xs font-medium text-[var(--success)] tabular-nums">0 applied</span>
+              </div>
+              <div id="out-applied-list" class="space-y-2 text-xs"></div>
+            </div>
+
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-semibold">Skipped / Rejected Rules</h3>
+                <span id="out-rejected-count" class="text-xs font-medium text-[var(--muted-foreground)] tabular-nums">0 skipped</span>
+              </div>
+              <div id="out-rejected-list" class="space-y-2 text-xs"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: RULE CONFIG EDITOR ================= -->
+    <section id="panel-config" role="tabpanel" aria-labelledby="tab-config" class="hidden fade-in">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="px-4 sm:px-5 py-4 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Declarative JSON Pricing Config</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Edit GST slabs, discounts, exclusivity groups, caps, or coupons live — zero code changes required. All numeric strings stay exact decimal paisa.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-demo-clat" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              + Inject CLAT 2027 Rule
+            </button>
+            <button id="btn-reset-config" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] cursor-pointer">
+              Reset Default
+            </button>
+            <button id="btn-apply-config" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+              Validate &amp; Apply Config
+            </button>
+          </div>
+        </div>
+
+        <div id="config-message" class="hidden px-4 sm:px-5 py-2.5 text-xs border-b border-[var(--border)]"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+          <div class="lg:col-span-8 p-4 border-b lg:border-b-0 lg:border-r border-[var(--border)]">
+            <label for="config-json-editor" class="sr-only">Pricing configuration JSON</label>
+            <textarea id="config-json-editor" rows="28" spellcheck="false"
+                      class="code-editor w-full p-3.5 rounded-lg text-xs leading-relaxed bg-[var(--background)] border border-[var(--border)] text-[var(--code-foreground)] focus:outline-none focus:border-[var(--primary)]"></textarea>
+          </div>
+          <div class="lg:col-span-4 p-4 sm:p-5 space-y-4">
+            <div>
+              <h3 class="text-sm font-semibold mb-2">Active Config Summary</h3>
+              <dl id="config-summary-dl" class="grid grid-cols-2 gap-2.5 text-xs"></dl>
+            </div>
+            <div class="pt-3 border-t border-[var(--border)]">
+              <h3 class="text-sm font-semibold mb-2">Validation Checks Enforced</h3>
+              <ul class="space-y-1.5 text-xs text-[var(--muted-foreground)] list-disc list-inside">
+                <li>Required <code class="font-mono text-[var(--code-foreground)]">schema_version</code> &amp; <code class="font-mono text-[var(--code-foreground)]">institute_state</code></li>
+                <li>Unique GST slab IDs, rule IDs, and case-insensitive coupon codes</li>
+                <li>GST rates and percentage discounts strictly in <code class="font-mono text-[var(--code-foreground)]">[0, 100]</code></li>
+                <li>Exact <code class="font-mono text-[var(--code-foreground)]">default_gst_slab_id</code> reference check</li>
+                <li>Date window check: <code class="font-mono text-[var(--code-foreground)]">valid_from &lt;= valid_until</code></li>
+                <li>Valid non-negative monetary strings (no float drift)</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: RETENTION & AUDIT ================= -->
+    <section id="panel-retention" role="tabpanel" aria-labelledby="tab-retention" class="hidden fade-in space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">7-Year Soft-Delete Retention Store</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Soft-deleting a rule or coupon immediately disables it in the Pricing Simulator while keeping its full payload intact for 7 calendar years. Restoring brings it right back.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-test-hard-delete" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:border-[var(--error)] cursor-pointer">
+            Test Hard Delete Guard
+          </button>
+          <button id="btn-verify-chain" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+            Verify SHA-256 Chain
+          </button>
+          <button id="btn-simulate-tamper" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:border-[var(--warning)] cursor-pointer">
+            Simulate Tamper
+          </button>
+        </div>
+      </div>
+
+      <div id="retention-banner" class="hidden px-4 py-3 rounded-lg border text-xs font-medium"></div>
+
+      <!-- Filter Bar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="ret-filter-type" class="px-2.5 py-1.5 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="all">All entity types</option>
+          <option value="coupon">Coupons</option>
+          <option value="discount_rule">Discount Rules</option>
+          <option value="quote">Issued Quotes</option>
+        </select>
+        <select id="ret-filter-status" class="px-2.5 py-1.5 rounded-md text-xs bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="all">Show all (audit view)</option>
+          <option value="active">Active only</option>
+          <option value="deleted">Soft-deleted only</option>
+        </select>
+        <span id="ret-count-label" class="ml-auto text-xs text-[var(--muted-foreground)] tabular-nums"></span>
+      </div>
+
+      <!-- Records Table -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <tr>
+                <th class="px-4 py-2.5 font-medium">Entity</th>
+                <th class="px-3 py-2.5 font-medium">Summary</th>
+                <th class="px-3 py-2.5 font-medium">Status</th>
+                <th class="px-3 py-2.5 font-medium">Created</th>
+                <th class="px-3 py-2.5 font-medium">Retain Until (+7 Yr)</th>
+                <th class="px-4 py-2.5 font-medium text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="ret-records-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Append-Only Hash-Chained Audit Log -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="px-4 py-3 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold">Append-Only SHA-256 Hash-Chained Audit Log</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Each event commits <code class="font-mono text-[var(--code-foreground)]">SHA-256(prev_hash | canonical_payload)</code></p>
+          </div>
+          <span id="audit-count-label" class="text-xs text-[var(--muted-foreground)] tabular-nums"></span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <tr>
+                <th class="px-3.5 py-2.5 font-medium">#</th>
+                <th class="px-3 py-2.5 font-medium">Action</th>
+                <th class="px-3 py-2.5 font-medium">Entity</th>
+                <th class="px-3 py-2.5 font-medium">Actor</th>
+                <th class="px-3 py-2.5 font-medium">Reason</th>
+                <th class="px-3.5 py-2.5 font-medium">Event Hash</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody" class="divide-y divide-[var(--border)]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: DESIGN & TEST SUITE ================= -->
+    <section id="panel-docs" role="tabpanel" aria-labelledby="tab-docs" class="hidden fade-in space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider">Automated Tests</div>
+          <div class="text-2xl font-bold text-[var(--success)] mt-1 tabular-nums">45 / 45 Passed</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1 tabular-nums">0 failed · 0 errors · 0.593s</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider">Arithmetic</div>
+          <div class="text-2xl font-bold mt-1">Zero Floats</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">Decimal (Python) / BigInt (Web)</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider">Allocation</div>
+          <div class="text-2xl font-bold mt-1">Exact Paisa</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">Largest Remainder (Hamilton)</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider">Retention</div>
+          <div class="text-2xl font-bold mt-1">7 Years</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-1">Soft-delete + SQLite triggers</div>
+        </div>
+      </div>
+
+      <!-- 8-Step Pipeline -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+        <h2 class="text-base font-semibold mb-3">Deterministic 8-Step Pricing Pipeline</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">01 · Validate</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Reject raw floats/booleans, validate cart quantities, state, and active non-soft-deleted rules.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">02 · Normalize Tax</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Extract exact ex-tax base from <code class="font-mono">tax_inclusive</code> MRP with residual reconciliation.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">03 · Eligibility</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Check validity windows, exam/course/category filters, payment mode, segments, usage limits.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">04 · Exclusivity</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Sort by <code class="font-mono">(priority, id)</code>; resolve groups &amp; non-stackable rules via <code class="font-mono">PRIORITY</code> or <code class="font-mono">BEST_FOR_CUSTOMER</code>.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">05 · Stack &amp; Cap</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Apply <code class="font-mono">COMPOUND</code> or <code class="font-mono">ADDITIVE</code> stacking, global percent/amount caps, and floor at ₹0.00.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">06 · Allocate</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Distribute cart discounts pro-rata via Largest Remainder Method so sums match to ₹0.01.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">07 · GST &amp; Split</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Re-check post-discount slabs; split odd-paisa <code class="font-mono">CGST+SGST</code> (intra) or <code class="font-mono">IGST</code> (inter).</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="font-mono font-semibold text-[var(--primary)]">08 · Retain</div>
+            <p class="text-[var(--muted-foreground)] mt-1">Optional whole-rupee round-off, then persist quote snapshot with 7-year hash-chained audit trail.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Test Modules Breakdown -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-semibold">Pytest Verification Suite (pytest 9.2.0 · Python 3.12.16)</h2>
+          <span class="text-xs font-medium text-[var(--success)]">All 45 tests passing</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-[var(--background)] border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <tr>
+                <th class="px-4 py-2.5 font-medium">Module</th>
+                <th class="px-3 py-2.5 font-medium text-right">Tests</th>
+                <th class="px-4 py-2.5 font-medium">Key Scenarios Verified</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-[var(--code-foreground)]">test_money_and_allocation.py</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-[var(--success)] tabular-nums">8 / 8</td>
+                <td class="px-4 py-2.5 text-[var(--muted-foreground)]">Float/bool rejection, 0.1+0.2 exactness, ROUND_HALF_UP, rupee round-off, odd-paisa CGST/SGST split, largest-remainder allocation, INR grouping</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-[var(--code-foreground)]">test_priority_and_exclusivity.py</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-[var(--success)] tabular-nums">9 / 9</td>
+                <td class="px-4 py-2.5 text-[var(--muted-foreground)]">Priority &amp; ID tie-break, compound vs additive, exclusivity groups, non-stackable blocking/skipping, BEST_FOR_CUSTOMER vs PRIORITY, global caps</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-[var(--code-foreground)]">test_coupons_and_gst.py</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-[var(--success)] tabular-nums">10 / 10</td>
+                <td class="px-4 py-2.5 text-[var(--muted-foreground)]">Case-insensitive coupons, caps, expired/future dates, min-cart ₹0.01 boundary, usage limits, mixed GST allocation, 18%→5% slab drop, tax-inclusive round-trip</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-[var(--code-foreground)]">test_config_and_extensibility.py</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-[var(--success)] tabular-nums">6 / 6</td>
+                <td class="px-4 py-2.5 text-[var(--muted-foreground)]">YAML/JSON loading, unquoted YAML Decimal safety, zero-code new exam/slab/coupon, duplicate ID/code checks, invalid percent &amp; date windows</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-[var(--code-foreground)]">test_retention_and_audit.py</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-[var(--success)] tabular-nums">8 / 8</td>
+                <td class="px-4 py-2.5 text-[var(--muted-foreground)]">7-year horizon &amp; leap-day handling, soft-delete hiding vs audit view, restore path, live checkout enforcement, SQLite triggers, SHA-256 tamper detection</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-2.5 font-mono text-[var(--code-foreground)]">test_scenarios_and_cli.py</td>
+                <td class="px-3 py-2.5 text-right font-semibold text-[var(--success)] tabular-nums">4 / 4</td>
+                <td class="px-4 py-2.5 text-[var(--muted-foreground)]">E2E JEE mixed-GST checkout, NEET exclusive topper coupon + retention, tiered discount selection, CLI validate-config &amp; JSON quote output</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- CLI Snippet -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5">
+        <h3 class="text-sm font-semibold mb-2">Run Locally via CLI</h3>
+        <pre class="p-3.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono text-[var(--code-foreground)] overflow-x-auto leading-relaxed">git clone https://github.com/Mahera-1704/config-driven-pricing-engine.git
+cd config-driven-pricing-engine
+pip install -r requirements.txt &amp;&amp; pip install -e .
+
+pytest
+edtech-pricing validate-config --config config/pricing_rules.yaml
+edtech-pricing quote --config config/pricing_rules.yaml --cart config/sample_cart.json</pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    // 1. PURE-JS SHA-256 (synchronous, works offline & on file:// origins)
+    // =========================================================================
+    function sha256(str) {
+      const bytes = new TextEncoder().encode(str);
+      const K = new Uint32Array([
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+      ]);
+      const H = new Uint32Array([
+        0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19
+      ]);
+      const bitLen = bytes.length * 8;
+      const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+      const padded = new Uint8Array(paddedLen);
+      padded.set(bytes);
+      padded[bytes.length] = 0x80;
+      const view = new DataView(padded.buffer);
+      view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+      view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+      const W = new Uint32Array(64);
+      const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+      for (let off = 0; off < paddedLen; off += 64) {
+        for (let i = 0; i < 16; i++) W[i] = view.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+          const s0 = rotr(7, W[i - 15]) ^ rotr(18, W[i - 15]) ^ (W[i - 15] >>> 3);
+          const s1 = rotr(17, W[i - 2]) ^ rotr(19, W[i - 2]) ^ (W[i - 2] >>> 10);
+          W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = H;
+        for (let i = 0; i < 64; i++) {
+          const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+          const ch = (e & f) ^ ((~e) & g);
+          const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+          const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+          const maj = (a & b) ^ (a & c) ^ (b & c);
+          const t2 = (S0 + maj) >>> 0;
+          h = g; g = f; f = e; e = (d + t1) >>> 0;
+          d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+        }
+        H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+        H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+        H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+        H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+      }
+      return Array.from(H).map(x => x.toString(16).padStart(8, "0")).join("");
+    }
+
+    // =========================================================================
+    // 2. EXACT BIGINT PAISA ARITHMETIC (NO IEEE-754 FLOAT DRIFT)
+    // =========================================================================
+    function divRoundHalfUp(num, den) {
+      if (den === 0n) throw new Error("Division by zero");
+      const neg = (num < 0n) !== (den < 0n);
+      const a = num < 0n ? -num : num;
+      const b = den < 0n ? -den : den;
+      let q = a / b;
+      const r = a % b;
+      if (r * 2n >= b) q += 1n;
+      return neg ? -q : q;
+    }
+
+    function parseDecimalRational(raw) {
+      const s = String(raw).trim();
+      if (!/^-?\d+(\.\d+)?$/.test(s)) throw new Error(`Invalid decimal string: "${raw}"`);
+      const neg = s.startsWith("-");
+      const abs = neg ? s.slice(1) : s;
+      const [whole, frac = ""] = abs.split(".");
+      const scale = 10n ** BigInt(frac.length);
+      const intVal = BigInt(whole + frac);
+      return { int: neg ? -intVal : intVal, scale };
+    }
+
+    function parsePaisa(raw) {
+      const { int, scale } = parseDecimalRational(raw);
+      return divRoundHalfUp(int * 100n, scale);
+    }
+
+    function percentOfPaisa(basePaisa, rateStr) {
+      const { int, scale } = parseDecimalRational(rateStr);
+      return divRoundHalfUp(basePaisa * int, 100n * scale);
+    }
+
+    function extractExTaxFromInclusive(grossPaisa, rateStr) {
+      const { int, scale } = parseDecimalRational(rateStr);
+      const num = grossPaisa * 100n * scale;
+      const den = 100n * scale + int;
+      let base = divRoundHalfUp(num, den);
+      const checkTax = percentOfPaisa(base, rateStr);
+      const residual = grossPaisa - (base + checkTax);
+      if (residual !== 0n) base += residual;
+      return base;
+    }
+
+    function splitGstHalf(taxPaisa) {
+      const cgst = divRoundHalfUp(taxPaisa, 2n);
+      return { cgst, sgst: taxPaisa - cgst };
+    }
+
+    function roundToRupee(paisa) {
+      const rounded = divRoundHalfUp(paisa, 100n) * 100n;
+      return { rounded, adjustment: rounded - paisa };
+    }
+
+    function allocateProRata(targetPaisa, weights) {
+      const result = new Map();
+      for (const [k] of weights) result.set(k, 0n);
+      const positive = weights.filter(([, w]) => w > 0n);
+      const weightSum = positive.reduce((s, [, w]) => s + w, 0n);
+      if (targetPaisa <= 0n || weightSum <= 0n) return result;
+
+      const effTarget = targetPaisa < weightSum ? targetPaisa : weightSum;
+      const shares = [];
+      let allocated = 0n;
+      for (const [key, w] of positive) {
+        const numer = effTarget * w;
+        const floored = numer / weightSum;
+        const rem = numer % weightSum;
+        shares.push({ key, w, floored, rem });
+        allocated += floored;
+      }
+      let leftover = effTarget - allocated;
+      shares.sort((a, b) => {
+        if (b.rem !== a.rem) return b.rem > a.rem ? 1 : -1;
+        return a.key.localeCompare(b.key);
+      });
+      const map = new Map(shares.map(s => [s.key, s.floored]));
+      let idx = 0;
+      while (leftover > 0n) {
+        const s = shares[idx % shares.length];
+        const cur = map.get(s.key);
+        if (cur < s.w) {
+          map.set(s.key, cur + 1n);
+          leftover -= 1n;
+        }
+        idx++;
+      }
+      for (const [k, v] of map.entries()) result.set(k, v);
+      return result;
+    }
+
+    function paisaToStr(p) {
+      const neg = p < 0n;
+      const abs = neg ? -p : p;
+      const whole = abs / 100n;
+      const frac = String(abs % 100n).padStart(2, "0");
+      return `${neg ? "-" : ""}${whole}.${frac}`;
+    }
+
+    function formatINR(p) {
+      const neg = p < 0n;
+      const abs = neg ? -p : p;
+      const wholeStr = String(abs / 100n);
+      const fracStr = String(abs % 100n).padStart(2, "0");
+      let grouped = wholeStr;
+      if (wholeStr.length > 3) {
+        const last3 = wholeStr.slice(-3);
+        let rest = wholeStr.slice(0, -3);
+        const parts = [];
+        while (rest.length > 2) {
+          parts.unshift(rest.slice(-2));
+          rest = rest.slice(0, -2);
+        }
+        if (rest) parts.unshift(rest);
+        grouped = parts.join(",") + "," + last3;
+      }
+      return `${neg ? "-" : ""}₹${grouped}.${fracStr}`;
+    }
+
+    function canonicalJson(obj) {
+      if (obj === null || typeof obj !== "object") return JSON.stringify(obj);
+      if (Array.isArray(obj)) return "[" + obj.map(canonicalJson).join(",") + "]";
+      const keys = Object.keys(obj).sort();
+      return "{" + keys.map(k => JSON.stringify(k) + ":" + canonicalJson(obj[k])).join(",") + "}";
+    }
+
+    function calcRetentionUntil(isoDate) {
+      const d = new Date(isoDate);
+      const targetYear = d.getUTCFullYear() + 7;
+      const m = d.getUTCMonth();
+      const day = d.getUTCDate();
+      // Leap day Feb 29 -> Feb 28
+      const candidate = new Date(Date.UTC(targetYear, m, day, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()));
+      if (candidate.getUTCMonth() !== m) {
+        return new Date(Date.UTC(targetYear, 1, 28, d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds())).toISOString();
+      }
+      return candidate.toISOString();
+    }
+
+    // =========================================================================
+    // 3. DEFAULT CONFIG (matches config/pricing_rules.yaml) & CATALOG
+    // =========================================================================
+    const DEFAULT_CONFIG = {
+      schema_version: "1.0",
+      currency: "INR",
+      institute_state: "KA",
+      stacking_mode: "COMPOUND",
+      conflict_strategy: "PRIORITY",
+      round_final_to_rupee: false,
+      max_total_discount_percent: "60",
+      max_total_discount_amount: "40000.00",
+      default_gst_slab_id: "gst_online_coaching_18",
+      gst_slabs: [
+        { id: "gst_printed_books_0", name: "Printed Study Books (Exempt)", hsn_sac: "4901", rate_percent: "0", categories: ["printed_books", "books"] },
+        { id: "gst_ebooks_notes_5", name: "Digital Notes & Q-Banks", hsn_sac: "490199", rate_percent: "5", categories: ["ebooks", "digital_notes"] },
+        { id: "gst_hybrid_kit_12", name: "Hybrid Study Kit & Tablet", hsn_sac: "8523", rate_percent: "12", categories: ["hybrid_kit"] },
+        { id: "gst_online_coaching_18", name: "Online Coaching & Test Series", hsn_sac: "999293", rate_percent: "18", categories: ["online_coaching", "test_series", "mentorship"] },
+        { id: "gst_live_workshop_budget_5", name: "Budget Workshop (<= Rs 500)", hsn_sac: "999293", rate_percent: "5", categories: ["workshop"], max_unit_price: "500.00", evaluate_on_discounted_price: true },
+        { id: "gst_live_workshop_standard_18", name: "Standard Workshop (> Rs 500)", hsn_sac: "999293", rate_percent: "18", categories: ["workshop"], min_unit_price: "500.01", evaluate_on_discounted_price: true }
+      ],
+      discount_rules: [
+        {
+          id: "scholarship_merit_25", name: "National Merit Scholarship (25%, excl.)",
+          kind: "PERCENT", value: "25", scope: "LINE_ITEM", priority: 10, stackable: false,
+          exclusivity_group: "scholarship", max_discount: "20000.00",
+          conditions: { student_segments: ["merit_top_1_pct"], course_types: ["full_course", "crash_course"], valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-12-31T23:59:59+05:30" }
+        },
+        {
+          id: "early_bird_jee_neet", name: "Early Bird JEE/NEET Batch Offer",
+          kind: "PERCENT", value: "10", scope: "LINE_ITEM", priority: 20, stackable: true,
+          exclusivity_group: "seasonal_promo",
+          conditions: { exams: ["JEE", "NEET"], course_types: ["full_course"], valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-06-30T23:59:59+05:30" }
+        },
+        {
+          id: "festive_flat_1500", name: "Festive Flash Offer (Flat Rs 1,500)",
+          kind: "FLAT", value: "1500.00", scope: "CART", priority: 25, stackable: true,
+          exclusivity_group: "seasonal_promo",
+          conditions: { min_cart_subtotal: "10000.00", valid_from: "2026-10-01T00:00:00+05:30", valid_until: "2026-11-30T23:59:59+05:30" }
+        },
+        {
+          id: "multi_course_bundle", name: "Combo Enrollment Bundle (2+ items)",
+          kind: "PERCENT", value: "8", scope: "CART", priority: 30, stackable: true,
+          conditions: { min_items: 2, course_types: ["full_course", "test_series", "mentorship"] }
+        },
+        {
+          id: "bulk_tiered_cart", name: "Tiered Cart Savings (5% / 10% / 15%)",
+          kind: "TIERED", scope: "CART", priority: 40, stackable: true, max_discount: "12000.00",
+          tiers: [
+            { min_amount: "20000.00", kind: "PERCENT", value: "5" },
+            { min_amount: "40000.00", kind: "PERCENT", value: "10" },
+            { min_amount: "70000.00", kind: "PERCENT", value: "15" }
+          ],
+          conditions: { valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-12-31T23:59:59+05:30" }
+        },
+        {
+          id: "upi_full_payment_bonus", name: "UPI / Netbanking Full Payment Bonus",
+          kind: "FLAT", value: "500.00", scope: "CART", priority: 50, stackable: true,
+          conditions: { payment_modes: ["UPI", "NETBANKING"], min_cart_subtotal: "5000.00" }
+        }
+      ],
+      coupon_rules: [
+        {
+          id: "coupon_welcome10", code: "WELCOME10", name: "First-Time Student 10% (cap Rs 3,000)",
+          kind: "PERCENT", value: "10", scope: "CART", priority: 60, stackable: true,
+          exclusivity_group: "promo_coupon", max_discount: "3000.00",
+          conditions: { first_time_buyer: true, min_cart_subtotal: "2000.00", valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-12-31T23:59:59+05:30" }
+        },
+        {
+          id: "coupon_upsc5000", code: "UPSC5000", name: "UPSC Foundation Flat Rs 5,000 Off",
+          kind: "FLAT", value: "5000.00", scope: "LINE_ITEM", priority: 55, stackable: true,
+          exclusivity_group: "promo_coupon",
+          conditions: { exams: ["UPSC"], course_types: ["full_course"], min_cart_subtotal: "25000.00", valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-12-31T23:59:59+05:30" }
+        },
+        {
+          id: "coupon_ranker50", code: "RANKER50", name: "Topper Exclusive 50% (Non-stackable)",
+          kind: "PERCENT", value: "50", scope: "CART", priority: 15, stackable: false,
+          max_discount: "25000.00",
+          conditions: { student_segments: ["air_top_500"], min_cart_subtotal: "10000.00", valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-12-31T23:59:59+05:30" }
+        },
+        {
+          id: "coupon_books200", code: "BOOKS200", name: "Printed Study Material Rs 200 Off",
+          kind: "FLAT", value: "200.00", scope: "LINE_ITEM", priority: 65, stackable: true,
+          exclusivity_group: "book_coupon",
+          conditions: { categories: ["printed_books", "books"], min_cart_subtotal: "1000.00", valid_from: "2026-01-01T00:00:00+05:30", valid_until: "2027-12-31T23:59:59+05:30" }
+        },
+        {
+          id: "coupon_expired_demo", code: "OLD2025", name: "Expired 2025 Campaign Coupon",
+          kind: "PERCENT", value: "20", scope: "CART", priority: 60, stackable: true,
+          exclusivity_group: "promo_coupon",
+          conditions: { valid_from: "2025-01-01T00:00:00+05:30", valid_until: "2025-12-31T23:59:59+05:30" }
+        }
+      ]
+    };
+
+    const CATALOG = [
+      { item_id: "JEE-2027-LIVE", name: "JEE Advanced 2027 Live", exam: "JEE", course_type: "full_course", category: "online_coaching", unit_price: "45000.00", gstLabel: "18%" },
+      { item_id: "NEET-DROPPER", name: "NEET UG Dropper Batch", exam: "NEET", course_type: "full_course", category: "online_coaching", unit_price: "60000.00", gstLabel: "18%" },
+      { item_id: "UPSC-GS-27", name: "UPSC GS Foundation", exam: "UPSC", course_type: "full_course", category: "online_coaching", unit_price: "30000.00", gstLabel: "18%" },
+      { item_id: "GATE-MEGA", name: "GATE Mega Pack", exam: "GATE", course_type: "full_course", category: "online_coaching", unit_price: "80000.00", gstLabel: "18%" },
+      { item_id: "JEE-BOOKS-12", name: "JEE Printed Modules (12v)", exam: "JEE", course_type: "study_material", category: "printed_books", unit_price: "5000.00", gstLabel: "0%" },
+      { item_id: "EBOOK-QBANK", name: "Digital Notes & Q-Bank", exam: "NEET", course_type: "study_material", category: "ebooks", unit_price: "2000.00", gstLabel: "5%" },
+      { item_id: "HYBRID-KIT", name: "Hybrid Study Tablet Kit", exam: "JEE", course_type: "study_material", category: "hybrid_kit", unit_price: "18000.00", gstLabel: "12%" },
+      { item_id: "WS-STRAT", name: "Strategy Workshop", exam: "GATE", course_type: "workshop", category: "workshop", unit_price: "550.00", gstLabel: "5%/18%" }
+    ];
+
+    // =========================================================================
+    // 4. APPLICATION STATE & 7-YEAR RETENTION STORE
+    // =========================================================================
+    const GENESIS = "0".repeat(64);
+    let activeConfig = structuredClone(DEFAULT_CONFIG);
+    let configChecksum = sha256(canonicalJson(activeConfig)).slice(0, 16);
+    let quoteCounter = 1;
+    let lastQuoteObj = null;
+
+    const retentionRecords = new Map(); // key = `${type}:${id}`
+    const auditEvents = [];
+    let tamperedIndex = -1;
+
+    function addAudit(entityType, entityId, action, actor, reason, snapBefore, snapAfter, occurredAt) {
+      const prevHash = auditEvents.length ? auditEvents[auditEvents.length - 1].event_hash : GENESIS;
+      const payload = {
+        entity_type: entityType,
+        entity_id: entityId,
+        action, actor, reason,
+        occurred_at: occurredAt,
+        snapshot_before: snapBefore,
+        snapshot_after: snapAfter
+      };
+      const eventHash = sha256(prevHash + "|" + canonicalJson(payload));
+      auditEvents.push({ event_id: auditEvents.length + 1, ...payload, prev_hash: prevHash, event_hash: eventHash });
+    }
+
+    function syncConfigToRetention(cfg) {
+      const now = new Date("2026-06-01T09:00:00Z").toISOString();
+      for (const r of cfg.discount_rules) {
+        const key = `discount_rule:${r.id}`;
+        if (!retentionRecords.has(key)) {
+          retentionRecords.set(key, {
+            entity_type: "discount_rule", entity_id: r.id,
+            payload: { id: r.id, name: r.name, kind: r.kind, priority: r.priority },
+            created_at: now, updated_at: now, retention_until: calcRetentionUntil(now),
+            is_deleted: false, deleted_at: null, deleted_by: null, delete_reason: null,
+            restored_at: null, restored_by: null, restore_reason: null
+          });
+          addAudit("discount_rule", r.id, "CREATE", "config_sync", "initial config sync", null, { id: r.id, name: r.name }, now);
+        }
+      }
+      for (const c of cfg.coupon_rules) {
+        const key = `coupon:${c.id}`;
+        if (!retentionRecords.has(key)) {
+          retentionRecords.set(key, {
+            entity_type: "coupon", entity_id: c.id,
+            payload: { id: c.id, code: c.code, name: c.name, kind: c.kind, priority: c.priority },
+            created_at: now, updated_at: now, retention_until: calcRetentionUntil(now),
+            is_deleted: false, deleted_at: null, deleted_by: null, delete_reason: null,
+            restored_at: null, restored_by: null, restore_reason: null
+          });
+          addAudit("coupon", c.id, "CREATE", "config_sync", "initial config sync", null, { id: c.id, code: c.code }, now);
+        }
+      }
+    }
+
+    function isSoftDeleted(type, id) {
+      const rec = retentionRecords.get(`${type}:${id}`);
+      return Boolean(rec && rec.is_deleted);
+    }
+
+    function softDeleteRecord(type, id, actor, reason) {
+      const rec = retentionRecords.get(`${type}:${id}`);
+      if (!rec || rec.is_deleted) return;
+      const now = new Date().toISOString();
+      const before = { is_deleted: false, payload: rec.payload };
+      rec.is_deleted = true; rec.deleted_at = now; rec.deleted_by = actor; rec.delete_reason = reason; rec.updated_at = now;
+      addAudit(type, id, "SOFT_DELETE", actor, reason, before, { is_deleted: true, payload: rec.payload }, now);
+    }
+
+    function restoreRecord(type, id, actor, reason) {
+      const rec = retentionRecords.get(`${type}:${id}`);
+      if (!rec || !rec.is_deleted) return;
+      const now = new Date().toISOString();
+      const before = { is_deleted: true, payload: rec.payload };
+      rec.is_deleted = false; rec.restored_at = now; rec.restored_by = actor; rec.restore_reason = reason; rec.updated_at = now;
+      addAudit(type, id, "RESTORE", actor, reason, before, { is_deleted: false, payload: rec.payload }, now);
+    }
+
+    function verifyAuditChain() {
+      let expectedPrev = GENESIS;
+      for (const ev of auditEvents) {
+        if (ev.prev_hash !== expectedPrev) {
+          return { ok: false, error: `Broken prev_hash link at event #${ev.event_id}` };
+        }
+        const payload = {
+          entity_type: ev.entity_type, entity_id: ev.entity_id,
+          action: ev.action, actor: ev.actor, reason: ev.reason,
+          occurred_at: ev.occurred_at, snapshot_before: ev.snapshot_before, snapshot_after: ev.snapshot_after
+        };
+        const computed = sha256(expectedPrev + "|" + canonicalJson(payload));
+        if (ev.event_hash !== computed) {
+          return { ok: false, error: `Tampered audit event #${ev.event_id}: computed SHA-256 does not match stored hash!` };
+        }
+        expectedPrev = ev.event_hash;
+      }
+      return { ok: true, count: auditEvents.length };
+    }
+
+    syncConfigToRetention(activeConfig);
+
+    // Cart state
+    let cartState = {
+      items: [],
+      coupons: [],
+      billing_state: "RJ",
+      payment_mode: "UPI",
+      first_time_buyer: true,
+      segments: [],
+      date: "2026-06-15",
+      stacking_mode: "COMPOUND",
+      conflict_strategy: "PRIORITY",
+      round_final_to_rupee: false
+    };
+
+    // =========================================================================
+    // 5. CONFIG VALIDATION
+    // =========================================================================
+    function validateConfig(data) {
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Root must be a JSON object.");
+      if (!data.schema_version) throw new Error("schema_version is required.");
+      if (!data.institute_state) throw new Error("institute_state is required.");
+      if (!Array.isArray(data.gst_slabs) || !data.gst_slabs.length) throw new Error("gst_slabs must be a non-empty array.");
+      const slabIds = new Set();
+      for (const s of data.gst_slabs) {
+        if (!s.id || !s.name) throw new Error("Every GST slab requires id and name.");
+        if (slabIds.has(s.id)) throw new Error(`Duplicate GST slab id: "${s.id}".`);
+        const r = parseDecimalRational(s.rate_percent);
+        if (r.int < 0n || r.int > 100n * r.scale) throw new Error(`GST slab "${s.id}" rate_percent must be between 0 and 100.`);
+        slabIds.add(s.id);
+      }
+      if (!slabIds.has(data.default_gst_slab_id)) {
+        throw new Error(`default_gst_slab_id "${data.default_gst_slab_id}" not found in gst_slabs.`);
+      }
+      const ruleIds = new Set();
+      const codes = new Set();
+      const checkRule = (r, isCoupon) => {
+        if (!r.id || !r.name) throw new Error("Every rule requires id and name.");
+        if (ruleIds.has(r.id)) throw new Error(`Duplicate rule id: "${r.id}".`);
+        ruleIds.add(r.id);
+        if (r.kind === "PERCENT") {
+          const v = parseDecimalRational(r.value);
+          if (v.int < 0n || v.int > 100n * v.scale) throw new Error(`Rule "${r.id}" percent must be 0–100.`);
+        } else if (r.kind === "FLAT") {
+          if (parsePaisa(r.value) < 0n) throw new Error(`Rule "${r.id}" flat value must be >= 0.`);
+        } else if (r.kind === "TIERED") {
+          if (!Array.isArray(r.tiers) || !r.tiers.length) throw new Error(`TIERED rule "${r.id}" needs non-empty tiers.`);
+        } else {
+          throw new Error(`Rule "${r.id}" has invalid kind "${r.kind}".`);
+        }
+        const cond = r.conditions || {};
+        if (cond.valid_from && cond.valid_until && new Date(cond.valid_from) > new Date(cond.valid_until)) {
+          throw new Error(`Rule "${r.id}": valid_from cannot be after valid_until.`);
+        }
+        if (isCoupon) {
+          if (!r.code) throw new Error(`Coupon "${r.id}" requires code.`);
+          const code = r.code.trim().toUpperCase();
+          if (codes.has(code)) throw new Error(`Duplicate coupon code: "${code}".`);
+          codes.add(code);
+        }
+      };
+      for (const r of (data.discount_rules || [])) checkRule(r, false);
+      for (const c of (data.coupon_rules || [])) checkRule(c, true);
+      if (data.max_total_discount_percent != null) {
+        const mp = parseDecimalRational(data.max_total_discount_percent);
+        if (mp.int < 0n || mp.int > 100n * mp.scale) throw new Error("max_total_discount_percent must be 0–100.");
+      }
+      if (data.max_total_discount_amount != null && parsePaisa(data.max_total_discount_amount) < 0n) {
+        throw new Error("max_total_discount_amount must be >= 0.");
+      }
+      return data;
+    }
+
+    // =========================================================================
+    // 6. PRICING ENGINE (exact mirror of src/pricing_engine/engine.py)
+    // =========================================================================
+    function selectGstSlab(cfg, item, unitPaisa, postDiscount = false) {
+      const byId = new Map(cfg.gst_slabs.map(s => [s.id, s]));
+      const catMatches = cfg.gst_slabs.filter(s => (s.categories || []).includes(item.category));
+      if (postDiscount && catMatches.length && !catMatches.some(s => s.evaluate_on_discounted_price)) {
+        return selectGstSlab(cfg, item, unitPaisa, false);
+      }
+      for (const s of catMatches) {
+        if (s.min_unit_price != null && unitPaisa < parsePaisa(s.min_unit_price)) continue;
+        if (s.max_unit_price != null && unitPaisa > parsePaisa(s.max_unit_price)) continue;
+        return s;
+      }
+      return byId.get(cfg.default_gst_slab_id);
+    }
+
+    function itemMatches(item, cond, unitExTaxPaisa) {
+      if (cond.exams?.length && !cond.exams.map(x => x.toUpperCase()).includes(item.exam.toUpperCase())) return false;
+      if (cond.course_types?.length && !cond.course_types.includes(item.course_type)) return false;
+      if (cond.categories?.length && !cond.categories.includes(item.category)) return false;
+      if (cond.item_ids?.length && !cond.item_ids.includes(item.item_id)) return false;
+      if (cond.min_unit_price != null && unitExTaxPaisa < parsePaisa(cond.min_unit_price)) return false;
+      return true;
+    }
+
+    function matchingLines(lines, rule) {
+      const cond = rule.conditions || {};
+      return lines.filter(l => itemMatches(l.item, cond, l.originalUnitExTax));
+    }
+
+    function checkEligibility(rule, cart, lines, quotedAtMs, deleted) {
+      if (deleted) return [false, "SOFT_DELETED", `Rule "${rule.id}" has been soft-deleted.`];
+      if (rule.active === false) return [false, "INACTIVE", `Rule "${rule.id}" is inactive.`];
+      const cond = rule.conditions || {};
+      if (cond.valid_from && quotedAtMs < Date.parse(cond.valid_from)) {
+        return [false, "NOT_YET_VALID", `Not valid until ${cond.valid_from.slice(0, 10)}.`];
+      }
+      if (cond.valid_until && quotedAtMs > Date.parse(cond.valid_until)) {
+        return [false, "EXPIRED", `Expired on ${cond.valid_until.slice(0, 10)}.`];
+      }
+      const subtotal = lines.reduce((s, l) => s + l.grossExTax, 0n);
+      if (cond.min_cart_subtotal != null && subtotal < parsePaisa(cond.min_cart_subtotal)) {
+        return [false, "MIN_CART_VALUE_NOT_MET", `Subtotal ${formatINR(subtotal)} < min ${formatINR(parsePaisa(cond.min_cart_subtotal))}.`];
+      }
+      const qty = lines.reduce((s, l) => s + l.item.quantity, 0);
+      if (cond.min_items != null && qty < cond.min_items) {
+        return [false, "MIN_ITEMS_NOT_MET", `${qty} item(s); minimum required is ${cond.min_items}.`];
+      }
+      if (cond.first_time_buyer === true && !cart.first_time_buyer) {
+        return [false, "FIRST_TIME_BUYER_ONLY", "Valid only for first-time students."];
+      }
+      if (cond.student_segments?.length && !cond.student_segments.some(s => cart.segments.includes(s))) {
+        return [false, "SEGMENT_MISMATCH", `Requires segment: ${cond.student_segments.join(", ")}.`];
+      }
+      if (cond.payment_modes?.length && !cond.payment_modes.map(p => p.toUpperCase()).includes(cart.payment_mode.toUpperCase())) {
+        return [false, "PAYMENT_MODE_MISMATCH", `Mode "${cart.payment_mode}" not in [${cond.payment_modes.join(", ")}].`];
+      }
+      if (!matchingLines(lines, rule).length) {
+        return [false, "NO_MATCHING_ITEMS", "No cart items match exam, course type, or category."];
+      }
+      return [true, "ELIGIBLE", "Eligible"];
+    }
+
+    function computeRawDiscount(rule, basePaisa) {
+      if (basePaisa <= 0n) return 0n;
+      let disc = 0n;
+      if (rule.kind === "PERCENT") {
+        disc = percentOfPaisa(basePaisa, rule.value);
+      } else if (rule.kind === "FLAT") {
+        disc = parsePaisa(rule.value);
+      } else if (rule.kind === "TIERED") {
+        const sorted = [...(rule.tiers || [])].sort((a, b) => (parsePaisa(a.min_amount) > parsePaisa(b.min_amount) ? 1 : -1));
+        let tier = null;
+        for (const t of sorted) {
+          if (basePaisa >= parsePaisa(t.min_amount)) tier = t;
+        }
+        if (tier) {
+          disc = tier.kind === "PERCENT" ? percentOfPaisa(basePaisa, tier.value) : parsePaisa(tier.value);
+        }
+      }
+      if (rule.max_discount != null) {
+        const cap = parsePaisa(rule.max_discount);
+        if (disc > cap) disc = cap;
+      }
+      return disc > basePaisa ? basePaisa : disc;
+    }
+
+    function discountForLines(rule, eligLines, useRemaining) {
+      if (!eligLines.length) return { base: 0n, disc: 0n };
+      const scope = (rule.scope || "CART").toUpperCase();
+      if (scope === "LINE_ITEM") {
+        let totalBase = 0n, totalDisc = 0n, maxRem = 0n;
+        for (const l of eligLines) {
+          maxRem += l.remainingExTax;
+          const b = useRemaining ? l.remainingExTax : l.grossExTax;
+          if (b <= 0n) continue;
+          totalBase += b;
+          if (rule.kind === "FLAT") {
+            const v = parsePaisa(rule.value);
+            totalDisc += v < l.remainingExTax ? v : l.remainingExTax;
+          } else {
+            totalDisc += computeRawDiscount(rule, b);
+          }
+        }
+        if (rule.max_discount != null) {
+          const cap = parsePaisa(rule.max_discount);
+          if (totalDisc > cap) totalDisc = cap;
+        }
+        return { base: totalBase, disc: totalDisc < maxRem ? totalDisc : maxRem };
+      }
+      const base = eligLines.reduce((s, l) => s + (useRemaining ? l.remainingExTax : l.grossExTax), 0n);
+      const maxRem = eligLines.reduce((s, l) => s + l.remainingExTax, 0n);
+      const raw = computeRawDiscount(rule, base);
+      return { base, disc: raw < maxRem ? raw : maxRem };
+    }
+
+    function runPricingEngine(cfg, cart) {
+      const quotedAtMs = Date.parse((cart.date || "2026-06-15") + "T10:30:00+05:30");
+      const baseLines = cart.items.map((item, idx) => {
+        const unitPaisa = parsePaisa(item.unit_price);
+        const qtyBig = BigInt(item.quantity);
+        const lineInput = unitPaisa * qtyBig;
+        let grossExTax = lineInput;
+        let unitExTax = unitPaisa;
+        if (item.tax_inclusive) {
+          const approx = selectGstSlab(cfg, item, unitPaisa);
+          grossExTax = extractExTaxFromInclusive(lineInput, approx.rate_percent);
+          unitExTax = divRoundHalfUp(grossExTax, qtyBig);
+        }
+        return {
+          line_id: `L${idx + 1}`,
+          item,
+          grossExTax,
+          originalUnitExTax: unitExTax,
+          remainingExTax: grossExTax
+        };
+      });
+
+      const candidates = [];
+      const rejected = [];
+
+      for (const r of (cfg.discount_rules || [])) {
+        const del = isSoftDeleted("discount_rule", r.id);
+        const [ok, code, reason] = checkEligibility(r, cart, baseLines, quotedAtMs, del);
+        if (ok) candidates.push({ ...r, _type: "DISCOUNT", _code: null });
+        else rejected.push({ rule_id: r.id, rule_name: r.name, rule_type: "DISCOUNT", coupon_code: null, reason_code: code, reason });
+      }
+
+      const byCode = new Map((cfg.coupon_rules || []).map(c => [c.code.toUpperCase(), c]));
+      const seen = new Set();
+      for (const rawCode of cart.coupons) {
+        const code = rawCode.trim().toUpperCase();
+        if (!code || seen.has(code)) continue;
+        seen.add(code);
+        const c = byCode.get(code);
+        if (!c) {
+          rejected.push({ rule_id: `unknown:${code}`, rule_name: code, rule_type: "COUPON", coupon_code: code, reason_code: "UNKNOWN_COUPON", reason: `Coupon "${code}" does not exist.` });
+          continue;
+        }
+        const del = isSoftDeleted("coupon", c.id);
+        const [ok, rc, reason] = checkEligibility(c, cart, baseLines, quotedAtMs, del);
+        if (ok) candidates.push({ ...c, _type: "COUPON", _code: c.code.toUpperCase() });
+        else rejected.push({ rule_id: c.id, rule_name: c.name, rule_type: "COUPON", coupon_code: c.code.toUpperCase(), reason_code: rc, reason });
+      }
+
+      const sortRule = (a, b) => (a.priority - b.priority) || a.id.localeCompare(b.id);
+      const conflictStrategy = cart.conflict_strategy || cfg.conflict_strategy || "PRIORITY";
+      const stackingMode = cart.stacking_mode || cfg.stacking_mode || "COMPOUND";
+      const ordered = [...candidates].sort(sortRule);
+
+      // Exclusivity groups
+      const groups = new Map();
+      const ungrouped = [];
+      for (const r of ordered) {
+        if (r.exclusivity_group) {
+          if (!groups.has(r.exclusivity_group)) groups.set(r.exclusivity_group, []);
+          groups.get(r.exclusivity_group).push(r);
+        } else ungrouped.push(r);
+      }
+      const groupWinners = [...ungrouped];
+      for (const [gName, rules] of groups.entries()) {
+        if (rules.length === 1) { groupWinners.push(rules[0]); continue; }
+        let winner = rules[0];
+        if (conflictStrategy === "BEST_FOR_CUSTOMER") {
+          let bestDisc = -1n;
+          for (const r of rules) {
+            const d = discountForLines(r, matchingLines(baseLines, r), false).disc;
+            if (d > bestDisc) { bestDisc = d; winner = r; }
+          }
+        }
+        groupWinners.push(winner);
+        for (const r of rules) {
+          if (r.id === winner.id) continue;
+          rejected.push({
+            rule_id: r.id, rule_name: r.name, rule_type: r._type, coupon_code: r._code,
+            reason_code: "EXCLUSIVITY_GROUP_CONFLICT",
+            reason: `Excluded by group "${gName}"; winner: ${winner.id}.`
+          });
+        }
+      }
+      groupWinners.sort(sortRule);
+
+      const subtotal = baseLines.reduce((s, l) => s + l.grossExTax, 0n);
+      let maxTotalDisc = subtotal;
+      if (cfg.max_total_discount_percent != null) {
+        const cap = percentOfPaisa(subtotal, cfg.max_total_discount_percent);
+        if (cap < maxTotalDisc) maxTotalDisc = cap;
+      }
+      if (cfg.max_total_discount_amount != null) {
+        const cap = parsePaisa(cfg.max_total_discount_amount);
+        if (cap < maxTotalDisc) maxTotalDisc = cap;
+      }
+
+      const simulate = (ruleList) => {
+        const lines = baseLines.map(l => ({ ...l }));
+        const applied = [];
+        let totalDisc = 0n;
+        const useRem = stackingMode === "COMPOUND";
+        for (const r of ruleList) {
+          const budget = maxTotalDisc - totalDisc;
+          if (budget <= 0n) break;
+          const elig = matchingLines(lines, r);
+          const { base, disc: rawDisc } = discountForLines(r, elig, useRem);
+          const discAmt = rawDisc < budget ? rawDisc : budget;
+          if (discAmt <= 0n) continue;
+
+          let allocMap;
+          if ((r.scope || "CART").toUpperCase() === "LINE_ITEM" && useRem) {
+            const rawPerLine = elig.map(l => [l.line_id, discountForLines(r, [l], true).disc]);
+            const rawSum = rawPerLine.reduce((s, [, v]) => s + v, 0n);
+            allocMap = rawSum === discAmt ? new Map(rawPerLine) : allocateProRata(discAmt, rawPerLine);
+          } else {
+            allocMap = allocateProRata(discAmt, elig.map(l => [l.line_id, l.remainingExTax]));
+          }
+          let actual = 0n;
+          const objAlloc = {};
+          for (const [lid, val] of allocMap.entries()) {
+            if (val > 0n) { objAlloc[lid] = paisaToStr(val); actual += val; }
+          }
+          if (actual <= 0n) continue;
+          for (const l of lines) {
+            const sh = allocMap.get(l.line_id) || 0n;
+            if (sh > 0n) l.remainingExTax = l.remainingExTax > sh ? l.remainingExTax - sh : 0n;
+          }
+          totalDisc += actual;
+          applied.push({
+            rule_id: r.id, rule_name: r.name, rule_type: r._type, coupon_code: r._code,
+            scope: (r.scope || "CART").toUpperCase(), priority: r.priority,
+            exclusivity_group: r.exclusivity_group || null, stackable: r.stackable !== false,
+            base_amount: base, discount_amount: actual, line_allocations: objAlloc
+          });
+        }
+        return { totalDisc, applied, lines };
+      };
+
+      const exclusives = groupWinners.filter(r => r.stackable === false);
+      const stackables = groupWinners.filter(r => r.stackable !== false);
+      let chosenPlan;
+
+      if (!exclusives.length) {
+        chosenPlan = { rules: stackables, ...simulate(stackables) };
+      } else if (conflictStrategy === "PRIORITY") {
+        const first = groupWinners[0];
+        if (first.stackable === false) {
+          chosenPlan = { rules: [first], ...simulate([first]) };
+          for (const other of groupWinners.slice(1)) {
+            rejected.push({ rule_id: other.id, rule_name: other.name, rule_type: other._type, coupon_code: other._code, reason_code: "BLOCKED_BY_EXCLUSIVE_RULE", reason: `Blocked by higher-priority exclusive rule "${first.id}".` });
+          }
+        } else {
+          for (const ex of exclusives) {
+            rejected.push({ rule_id: ex.id, rule_name: ex.name, rule_type: ex._type, coupon_code: ex._code, reason_code: "NON_STACKABLE_SKIPPED", reason: "Cannot stack with higher-priority stackable rules." });
+          }
+          chosenPlan = { rules: stackables, ...simulate(stackables) };
+        }
+      } else {
+        let best = { rules: stackables, ...simulate(stackables), prio: stackables.length ? Math.min(...stackables.map(r => r.priority)) : 999999 };
+        for (const ex of exclusives) {
+          const sim = simulate([ex]);
+          if (sim.totalDisc > best.totalDisc || (sim.totalDisc === best.totalDisc && ex.priority < best.prio)) {
+            best = { rules: [ex], ...sim, prio: ex.priority };
+          }
+        }
+        const chosenIds = new Set(best.rules.map(r => r.id));
+        for (const r of groupWinners) {
+          if (!chosenIds.has(r.id)) {
+            rejected.push({ rule_id: r.id, rule_name: r.name, rule_type: r._type, coupon_code: r._code, reason_code: "OUTBID_BY_BETTER_PLAN", reason: "Another exclusive plan saved the student more." });
+          }
+        }
+        chosenPlan = best;
+      }
+
+      const appliedIds = new Set(chosenPlan.applied.map(a => a.rule_id));
+      for (const r of chosenPlan.rules) {
+        if (!appliedIds.has(r.id)) {
+          rejected.push({ rule_id: r.id, rule_name: r.name, rule_type: r._type, coupon_code: r._code, reason_code: "GLOBAL_DISCOUNT_CAP_REACHED", reason: "Skipped because maximum discount cap was reached." });
+        }
+      }
+
+      const isIntra = cart.billing_state.toUpperCase() === cfg.institute_state.toUpperCase();
+      let totalCgst = 0n, totalSgst = 0n, totalIgst = 0n, totalTax = 0n, taxableTotal = 0n;
+      const lineBreakdowns = chosenPlan.lines.map(l => {
+        const disc = l.grossExTax - l.remainingExTax;
+        const taxable = l.remainingExTax;
+        const postUnit = divRoundHalfUp(taxable, BigInt(l.item.quantity));
+        const slab = selectGstSlab(cfg, l.item, postUnit, true);
+        const tax = percentOfPaisa(taxable, slab.rate_percent);
+        let cgst = 0n, sgst = 0n, igst = 0n;
+        if (isIntra) {
+          ({ cgst, sgst } = splitGstHalf(tax));
+        } else {
+          igst = tax;
+        }
+        taxableTotal += taxable; totalCgst += cgst; totalSgst += sgst; totalIgst += igst; totalTax += tax;
+        return {
+          line_id: l.line_id, item_id: l.item.item_id, name: l.item.name,
+          exam: l.item.exam, category: l.item.category, quantity: l.item.quantity,
+          gross_ex_tax: l.grossExTax, discount_total: disc, taxable_value: taxable,
+          gst_slab_id: slab.id, hsn_sac: slab.hsn_sac, gst_rate_percent: slab.rate_percent,
+          cgst_amount: cgst, sgst_amount: sgst, igst_amount: igst,
+          tax_total: tax, line_total: taxable + tax
+        };
+      });
+
+      const exactGrand = taxableTotal + totalTax;
+      let grand = exactGrand, roundOff = 0n;
+      if (cart.round_final_to_rupee) {
+        ({ rounded: grand, adjustment: roundOff } = roundToRupee(exactGrand));
+      }
+
+      return {
+        quote_id: `QT-DEMO-${String(quoteCounter).padStart(4, "0")}`,
+        quoted_at: (cart.date || "2026-06-15") + "T10:30:00+05:30",
+        currency: cfg.currency || "INR",
+        institute_state: cfg.institute_state,
+        billing_state: cart.billing_state.toUpperCase(),
+        is_intra_state: isIntra,
+        stacking_mode: stackingMode,
+        conflict_strategy: conflictStrategy,
+        config_checksum: configChecksum,
+        subtotal_ex_tax: subtotal,
+        total_discount: chosenPlan.totalDisc,
+        taxable_value: taxableTotal,
+        total_cgst: totalCgst, total_sgst: totalSgst, total_igst: totalIgst, total_tax: totalTax,
+        round_off: roundOff, grand_total: grand,
+        line_items: lineBreakdowns,
+        applied_adjustments: chosenPlan.applied,
+        rejected_rules: rejected
+      };
+    }
+
+    // =========================================================================
+    // 7. UI HELPERS & RENDERING
+    // =========================================================================
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg, tone = "success") {
+      const el = document.createElement("div");
+      const borderColor = tone === "error" ? "var(--error)" : tone === "warning" ? "var(--warning)" : "var(--success)";
+      el.className = "toast px-3.5 py-2.5 rounded-lg bg-[var(--card)] border text-xs font-medium shadow-md text-[var(--foreground)]";
+      el.style.borderColor = borderColor;
+      el.textContent = msg;
+      $("toast-container").appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderCatalog() {
+      $("catalog-grid").innerHTML = CATALOG.map((c, idx) => `
+        <button type="button" data-catalog-idx="${idx}"
+                class="text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition-colors cursor-pointer group">
+          <div class="flex items-start justify-between gap-2">
+            <span class="text-xs font-medium text-[var(--foreground)] group-hover:text-[var(--primary)] leading-snug">${escapeHtml(c.name)}</span>
+            <span class="text-xs font-mono text-[var(--muted-foreground)] shrink-0">${c.gstLabel}</span>
+          </div>
+          <div class="flex items-center justify-between mt-1 text-xs text-[var(--muted-foreground)]">
+            <span class="font-mono">${c.exam}</span>
+            <span class="font-semibold tabular-nums text-[var(--foreground)]">${formatINR(parsePaisa(c.unit_price))}</span>
+          </div>
+        </button>
+      `).join("");
+      $("catalog-grid").querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const tpl = CATALOG[Number(btn.dataset.catalogIdx)];
+          const existing = cartState.items.find(i => i.item_id === tpl.item_id && !i.tax_inclusive);
+          if (existing) existing.quantity += 1;
+          else cartState.items.push({ ...tpl, quantity: 1, tax_inclusive: false });
+          renderAll();
+        });
+      });
+    }
+
+    function renderCart() {
+      $("cart-count").textContent = cartState.items.reduce((s, i) => s + i.quantity, 0);
+      if (!cartState.items.length) {
+        $("cart-items-list").innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-3 text-center border border-dashed border-[var(--border)] rounded-lg">Cart is empty — click any course above to add it.</p>`;
+        return;
+      }
+      $("cart-items-list").innerHTML = cartState.items.map((item, idx) => `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs">
+          <div class="min-w-0 flex-1">
+            <div class="font-medium truncate">${escapeHtml(item.name)}</div>
+            <div class="text-[var(--muted-foreground)] font-mono mt-0.5">${escapeHtml(item.exam)} · ${escapeHtml(item.category)}${item.tax_inclusive ? " · MRP incl." : ""}</div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="font-semibold tabular-nums">${formatINR(parsePaisa(item.unit_price))}</span>
+            <div class="inline-flex items-center border border-[var(--border)] rounded-md overflow-hidden bg-[var(--card)]">
+              <button type="button" data-qty-dec="${idx}" class="px-2 py-0.5 hover:bg-[var(--background)] cursor-pointer">−</button>
+              <span class="px-2 py-0.5 tabular-nums font-medium">${item.quantity}</span>
+              <button type="button" data-qty-inc="${idx}" class="px-2 py-0.5 hover:bg-[var(--background)] cursor-pointer">+</button>
+            </div>
+            <button type="button" data-rm="${idx}" class="text-[var(--muted-foreground)] hover:text-[var(--error)] px-1 cursor-pointer" title="Remove">✕</button>
+          </div>
+        </div>
+      `).join("");
+
+      $("cart-items-list").querySelectorAll("[data-qty-dec]").forEach(b => b.addEventListener("click", () => {
+        const i = Number(b.dataset.qtyDec);
+        if (cartState.items[i].quantity > 1) cartState.items[i].quantity--;
+        else cartState.items.splice(i, 1);
+        renderAll();
+      }));
+      $("cart-items-list").querySelectorAll("[data-qty-inc]").forEach(b => b.addEventListener("click", () => {
+        cartState.items[Number(b.dataset.qtyInc)].quantity++;
+        renderAll();
+      }));
+      $("cart-items-list").querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => {
+        cartState.items.splice(Number(b.dataset.rm), 1);
+        renderAll();
+      }));
+    }
+
+    function renderCouponChips() {
+      $("active-coupon-chips").innerHTML = cartState.coupons.map((code, idx) => `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-mono font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">
+          ${escapeHtml(code)}
+          <button type="button" data-rm-coupon="${idx}" class="hover:opacity-75 cursor-pointer" aria-label="Remove ${escapeHtml(code)}">✕</button>
+        </span>
+      `).join("");
+      $("active-coupon-chips").querySelectorAll("[data-rm-coupon]").forEach(b => b.addEventListener("click", () => {
+        cartState.coupons.splice(Number(b.dataset.rmCoupon), 1);
+        renderAll();
+      }));
+
+      $("available-coupon-chips").innerHTML = (activeConfig.coupon_rules || []).map(c => {
+        const code = c.code.toUpperCase();
+        const active = cartState.coupons.includes(code);
+        const del = isSoftDeleted("coupon", c.id);
+        return `
+          <button type="button" data-toggle-coupon="${escapeHtml(code)}"
+                  class="px-2 py-0.5 rounded border text-xs font-mono cursor-pointer transition-colors ${active ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--background)]" : "border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"} ${del ? "line-through opacity-70" : ""}">
+            ${escapeHtml(code)}${del ? " (deleted)" : ""}
+          </button>
+        `;
+      }).join("");
+      $("available-coupon-chips").querySelectorAll("[data-toggle-coupon]").forEach(b => b.addEventListener("click", () => {
+        const code = b.dataset.toggleCoupon;
+        const pos = cartState.coupons.indexOf(code);
+        if (pos >= 0) cartState.coupons.splice(pos, 1);
+        else cartState.coupons.push(code);
+        renderAll();
+      }));
+    }
+
+    function renderQuote() {
+      $("inst-state-label").textContent = activeConfig.institute_state;
+      $("header-checksum").textContent = configChecksum.slice(0, 8);
+
+      if (!cartState.items.length) {
+        lastQuoteObj = null;
+        $("out-grand-total").textContent = "₹0.00";
+        $("out-savings-line").textContent = "";
+        $("out-subtotal").textContent = "₹0.00";
+        $("out-discount").textContent = "-₹0.00";
+        $("out-taxable").textContent = "₹0.00";
+        $("out-tax").textContent = "₹0.00";
+        $("out-tax-split").textContent = "CGST ₹0.00 · SGST ₹0.00 · IGST ₹0.00";
+        $("out-round-off").textContent = "Round-off: ₹0.00";
+        $("bar-taxable").style.width = "0%";
+        $("bar-tax").style.width = "0%";
+        $("bar-discount").style.width = "0%";
+        $("out-lines-tbody").innerHTML = `<tr><td colspan="7" class="px-4 py-6 text-center text-[var(--muted-foreground)]">Add at least one item to calculate a quote.</td></tr>`;
+        $("out-applied-list").innerHTML = `<p class="text-[var(--muted-foreground)]">No rules applied.</p>`;
+        $("out-applied-count").textContent = "0 applied";
+        $("out-rejected-list").innerHTML = `<p class="text-[var(--muted-foreground)]">No rules skipped.</p>`;
+        $("out-rejected-count").textContent = "0 skipped";
+        return;
+      }
+
+      const q = runPricingEngine(activeConfig, cartState);
+      lastQuoteObj = q;
+
+      $("supply-type-badge").textContent = q.is_intra_state
+        ? `Intra-state (${q.institute_state} → ${q.billing_state}) · CGST+SGST`
+        : `Inter-state (${q.institute_state} → ${q.billing_state}) · IGST`;
+      $("out-grand-total").textContent = formatINR(q.grand_total);
+      if (q.total_discount > 0n && q.subtotal_ex_tax > 0n) {
+        const pct = Number((q.total_discount * 1000n) / q.subtotal_ex_tax) / 10;
+        $("out-savings-line").textContent = `Student saves ${formatINR(q.total_discount)} (${pct.toFixed(1)}% off ex-tax subtotal)`;
+      } else {
+        $("out-savings-line").textContent = "No discounts applied";
+      }
+      $("out-subtotal").textContent = formatINR(q.subtotal_ex_tax);
+      $("out-discount").textContent = `-${formatINR(q.total_discount)}`;
+      $("out-taxable").textContent = formatINR(q.taxable_value);
+      $("out-tax").textContent = formatINR(q.total_tax);
+      $("out-tax-split").textContent = `CGST ${formatINR(q.total_cgst)} · SGST ${formatINR(q.total_sgst)} · IGST ${formatINR(q.total_igst)}`;
+      $("out-round-off").textContent = `Round-off: ${formatINR(q.round_off)}`;
+
+      const barTotal = q.taxable_value + q.total_tax + q.total_discount;
+      if (barTotal > 0n) {
+        $("bar-taxable").style.width = `${Number((q.taxable_value * 1000n) / barTotal) / 10}%`;
+        $("bar-tax").style.width = `${Number((q.total_tax * 1000n) / barTotal) / 10}%`;
+        $("bar-discount").style.width = `${Number((q.total_discount * 1000n) / barTotal) / 10}%`;
+      }
+
+      $("out-lines-tbody").innerHTML = q.line_items.map(li => `
+        <tr>
+          <td class="px-3.5 py-2.5">
+            <div class="font-medium">${escapeHtml(li.name)} <span class="text-[var(--muted-foreground)] font-normal">×${li.quantity}</span></div>
+            <div class="font-mono text-[var(--muted-foreground)]">HSN/SAC ${escapeHtml(li.hsn_sac)} · ${escapeHtml(li.line_id)}</div>
+          </td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">${formatINR(li.gross_ex_tax)}</td>
+          <td class="px-3 py-2.5 text-right text-[var(--success)] whitespace-nowrap">${li.discount_total > 0n ? "-" : ""}${formatINR(li.discount_total)}</td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">${formatINR(li.taxable_value)}</td>
+          <td class="px-3 py-2.5 text-right font-mono whitespace-nowrap">${escapeHtml(String(li.gst_rate_percent))}%</td>
+          <td class="px-3 py-2.5 text-right whitespace-nowrap">${formatINR(li.tax_total)}</td>
+          <td class="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">${formatINR(li.line_total)}</td>
+        </tr>
+      `).join("");
+
+      $("out-applied-count").textContent = `${q.applied_adjustments.length} applied`;
+      $("out-applied-list").innerHTML = q.applied_adjustments.length
+        ? q.applied_adjustments.map(a => `
+          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded font-mono bg-[var(--card)] border border-[var(--border)] text-[var(--code-foreground)]">P${a.priority}</span>
+                <span class="font-medium truncate">${escapeHtml(a.coupon_code || a.rule_id)}</span>
+                ${!a.stackable ? `<span class="px-1.5 py-0.5 rounded text-[var(--warning)] border border-[var(--border)] bg-[var(--card)]">Exclusive</span>` : ""}
+              </div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">${escapeHtml(a.rule_name)} · ${a.scope}</div>
+            </div>
+            <span class="font-semibold tabular-nums text-[var(--success)] shrink-0">-${formatINR(a.discount_amount)}</span>
+          </div>
+        `).join("")
+        : `<p class="text-[var(--muted-foreground)]">No rules matched this cart.</p>`;
+
+      $("out-rejected-count").textContent = `${q.rejected_rules.length} skipped`;
+      $("out-rejected-list").innerHTML = q.rejected_rules.length
+        ? q.rejected_rules.map(r => `
+          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="font-medium">${escapeHtml(r.coupon_code || r.rule_id)}</span>
+              <span class="font-mono px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] ${r.reason_code === "SOFT_DELETED" || r.reason_code === "EXPIRED" ? "text-[var(--error)]" : "text-[var(--warning)]"}">${escapeHtml(r.reason_code)}</span>
+            </div>
+            <div class="text-[var(--muted-foreground)] mt-0.5">${escapeHtml(r.reason)}</div>
+          </div>
+        `).join("")
+        : `<p class="text-[var(--muted-foreground)]">Every evaluated rule applied cleanly.</p>`;
+    }
+
+    function renderConfigSummary() {
+      const items = [
+        ["Schema", activeConfig.schema_version],
+        ["Institute State", activeConfig.institute_state],
+        ["GST Slabs", String(activeConfig.gst_slabs.length)],
+        ["Discount Rules", String((activeConfig.discount_rules || []).length)],
+        ["Coupon Rules", String((activeConfig.coupon_rules || []).length)],
+        ["Checksum", configChecksum.slice(0, 12)]
+      ];
+      $("config-summary-dl").innerHTML = items.map(([k, v]) => `
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <dt class="text-[var(--muted-foreground)]">${escapeHtml(k)}</dt>
+          <dd class="font-mono font-semibold mt-0.5 text-[var(--foreground)]">${escapeHtml(v)}</dd>
+        </div>
+      `).join("");
+    }
+
+    function renderRetention() {
+      const typeFilter = $("ret-filter-type").value;
+      const statusFilter = $("ret-filter-status").value;
+      const all = Array.from(retentionRecords.values());
+      const deletedCount = all.filter(r => r.is_deleted).length;
+      const badge = $("retention-deleted-count");
+      if (deletedCount > 0) { badge.textContent = String(deletedCount); badge.classList.remove("hidden"); }
+      else badge.classList.add("hidden");
+
+      const filtered = all.filter(r => {
+        if (typeFilter !== "all" && r.entity_type !== typeFilter) return false;
+        if (statusFilter === "active" && r.is_deleted) return false;
+        if (statusFilter === "deleted" && !r.is_deleted) return false;
+        return true;
+      }).sort((a, b) => a.entity_type.localeCompare(b.entity_type) || a.entity_id.localeCompare(b.entity_id));
+
+      $("ret-count-label").textContent = `${filtered.length} of ${all.length} record(s) shown · ${deletedCount} soft-deleted`;
+
+      $("ret-records-tbody").innerHTML = filtered.map(r => {
+        const label = r.payload.code || r.payload.grand_total ? `${r.payload.code ? `[${r.payload.code}] ` : ""}${r.payload.name || `Grand Total ₹${r.payload.grand_total}`}` : (r.payload.name || r.entity_id);
+        return `
+          <tr class="${r.is_deleted ? "opacity-75" : ""}">
+            <td class="px-4 py-2.5">
+              <div class="font-mono text-[var(--code-foreground)]">${escapeHtml(r.entity_id)}</div>
+              <div class="text-[var(--muted-foreground)]">${escapeHtml(r.entity_type)}</div>
+            </td>
+            <td class="px-3 py-2.5">${escapeHtml(label)}</td>
+            <td class="px-3 py-2.5">
+              ${r.is_deleted
+                ? `<span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--warning)] font-medium">Soft Deleted</span>`
+                : `<span class="px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)] text-[var(--success)] font-medium">Active</span>`}
+            </td>
+            <td class="px-3 py-2.5 font-mono text-[var(--muted-foreground)]">${r.created_at.slice(0, 10)}</td>
+            <td class="px-3 py-2.5 font-mono">${r.retention_until.slice(0, 10)}</td>
+            <td class="px-4 py-2.5 text-right whitespace-nowrap">
+              ${r.is_deleted
+                ? `<button type="button" data-restore="${escapeHtml(r.entity_type)}:${escapeHtml(r.entity_id)}" class="px-2.5 py-1 rounded-md border border-[var(--primary)] text-[var(--primary)] hover:opacity-80 font-medium cursor-pointer">Restore</button>`
+                : `<button type="button" data-soft-del="${escapeHtml(r.entity_type)}:${escapeHtml(r.entity_id)}" class="px-2.5 py-1 rounded-md border border-[var(--border)] hover:border-[var(--warning)] text-[var(--foreground)] cursor-pointer">Soft Delete</button>`}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      $("ret-records-tbody").querySelectorAll("[data-soft-del]").forEach(b => b.addEventListener("click", () => {
+        const [t, id] = b.dataset.softDel.split(":");
+        softDeleteRecord(t, id, "web_ops", "soft-deleted via workbench");
+        showToast(`Soft-deleted ${t}:${id} (retained 7 yrs; disabled in simulator).`, "warning");
+        renderAll();
+      }));
+      $("ret-records-tbody").querySelectorAll("[data-restore]").forEach(b => b.addEventListener("click", () => {
+        const [t, id] = b.dataset.restore.split(":");
+        restoreRecord(t, id, "web_ops", "restored via workbench");
+        showToast(`Restored ${t}:${id} back to active status.`);
+        renderAll();
+      }));
+
+      $("audit-count-label").textContent = `${auditEvents.length} immutable event(s)`;
+      $("audit-tbody").innerHTML = [...auditEvents].reverse().map(ev => `
+        <tr class="${ev.event_id - 1 === tamperedIndex ? "bg-[var(--background)]" : ""}">
+          <td class="px-3.5 py-2 font-mono tabular-nums text-[var(--muted-foreground)]">#${ev.event_id}</td>
+          <td class="px-3 py-2 font-mono font-medium">${escapeHtml(ev.action)}</td>
+          <td class="px-3 py-2 font-mono text-[var(--code-foreground)]">${escapeHtml(ev.entity_type)}:${escapeHtml(ev.entity_id)}</td>
+          <td class="px-3 py-2">${escapeHtml(ev.actor)}</td>
+          <td class="px-3 py-2 text-[var(--muted-foreground)]">${escapeHtml(ev.reason)}</td>
+          <td class="px-3.5 py-2 font-mono text-[var(--muted-foreground)]" title="${escapeHtml(ev.event_hash)}">${ev.event_hash.slice(0, 14)}…</td>
+        </tr>
+      `).join("");
+    }
+
+    function syncControlsFromState() {
+      $("ctx-state").value = cartState.billing_state;
+      $("ctx-payment").value = cartState.payment_mode;
+      $("ctx-stacking").value = cartState.stacking_mode;
+      $("ctx-conflict").value = cartState.conflict_strategy;
+      $("ctx-date").value = cartState.date;
+      $("ctx-first-time").checked = cartState.first_time_buyer;
+      $("ctx-seg-merit").checked = cartState.segments.includes("merit_top_1_pct");
+      $("ctx-seg-air").checked = cartState.segments.includes("air_top_500");
+      $("ctx-round-rupee").checked = cartState.round_final_to_rupee;
+    }
+
+    function renderAll() {
+      renderCatalog();
+      renderCart();
+      renderCouponChips();
+      renderQuote();
+      renderConfigSummary();
+      renderRetention();
+    }
+
+    // =========================================================================
+    // 8. PRESETS & EVENT LISTENERS
+    // =========================================================================
+    function loadPreset(name) {
+      if (name === "jee") {
+        cartState = {
+          items: [
+            { ...CATALOG[0], quantity: 1, tax_inclusive: false },
+            { ...CATALOG[4], quantity: 1, tax_inclusive: false }
+          ],
+          coupons: ["WELCOME10", "BOOKS200"],
+          billing_state: "RJ", payment_mode: "UPI", first_time_buyer: true, segments: [],
+          date: "2026-06-15", stacking_mode: "COMPOUND", conflict_strategy: "PRIORITY", round_final_to_rupee: false
+        };
+      } else if (name === "neet") {
+        cartState = {
+          items: [{ ...CATALOG[1], quantity: 1, tax_inclusive: false }],
+          coupons: ["RANKER50", "WELCOME10"],
+          billing_state: "KA", payment_mode: "UPI", first_time_buyer: true, segments: ["air_top_500"],
+          date: "2026-06-15", stacking_mode: "COMPOUND", conflict_strategy: "PRIORITY", round_final_to_rupee: false
+        };
+      } else if (name === "upsc") {
+        cartState = {
+          items: [
+            { ...CATALOG[2], quantity: 1, tax_inclusive: false },
+            { item_id: "UPSC-ATLAS", name: "UPSC Printed Atlas Set", exam: "UPSC", course_type: "study_material", category: "printed_books", unit_price: "1500.00", quantity: 1, tax_inclusive: false }
+          ],
+          coupons: ["WELCOME10", "UPSC5000", "BOOKS200"],
+          billing_state: "KA", payment_mode: "CARD", first_time_buyer: true, segments: [],
+          date: "2026-06-15", stacking_mode: "COMPOUND", conflict_strategy: "PRIORITY", round_final_to_rupee: false
+        };
+      } else if (name === "workshop") {
+        cartState = {
+          items: [{ ...CATALOG[7], quantity: 1, tax_inclusive: false }],
+          coupons: ["WELCOME10"],
+          billing_state: "KA", payment_mode: "UPI", first_time_buyer: true, segments: [],
+          date: "2026-06-15", stacking_mode: "COMPOUND", conflict_strategy: "PRIORITY", round_final_to_rupee: false
+        };
+      }
+      syncControlsFromState();
+      renderAll();
+    }
+
+    // Tabs
+    const tabMap = [
+      ["tab-simulator", "panel-simulator"],
+      ["tab-config", "panel-config"],
+      ["tab-retention", "panel-retention"],
+      ["tab-docs", "panel-docs"]
+    ];
+    tabMap.forEach(([tId, pId]) => {
+      $(tId).addEventListener("click", () => {
+        tabMap.forEach(([ot, op]) => {
+          const active = ot === tId;
+          $(ot).setAttribute("aria-selected", String(active));
+          $(op).classList.toggle("hidden", !active);
+        });
+      });
+    });
+
+    // Presets
+    $("preset-jee").addEventListener("click", () => loadPreset("jee"));
+    $("preset-neet-topper").addEventListener("click", () => loadPreset("neet"));
+    $("preset-upsc-group").addEventListener("click", () => loadPreset("upsc"));
+    $("preset-workshop").addEventListener("click", () => loadPreset("workshop"));
+
+    // Custom item
+    $("btn-toggle-custom-item").addEventListener("click", () => $("custom-item-form").classList.toggle("hidden"));
+    $("custom-item-form").addEventListener("submit", e => {
+      e.preventDefault();
+      try {
+        const priceStr = $("ci-price").value.trim();
+        const p = parsePaisa(priceStr);
+        if (p < 0n) throw new Error("Price must be >= 0.");
+        cartState.items.push({
+          item_id: `CUSTOM-${Date.now().toString().slice(-4)}`,
+          name: $("ci-name").value.trim(),
+          exam: $("ci-exam").value,
+          category: $("ci-category").value,
+          course_type: $("ci-type").value,
+          unit_price: paisaToStr(p),
+          quantity: 1,
+          tax_inclusive: $("ci-inclusive").checked
+        });
+        e.target.reset();
+        $("custom-item-form").classList.add("hidden");
+        renderAll();
+        showToast("Custom item added to cart.");
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+
+    $("btn-clear-cart").addEventListener("click", () => { cartState.items = []; renderAll(); });
+
+    // Context bindings
+    $("ctx-state").addEventListener("change", e => { cartState.billing_state = e.target.value; renderQuote(); });
+    $("ctx-payment").addEventListener("change", e => { cartState.payment_mode = e.target.value; renderQuote(); });
+    $("ctx-stacking").addEventListener("change", e => { cartState.stacking_mode = e.target.value; renderQuote(); });
+    $("ctx-conflict").addEventListener("change", e => { cartState.conflict_strategy = e.target.value; renderQuote(); });
+    $("ctx-date").addEventListener("change", e => { cartState.date = e.target.value; renderQuote(); });
+    $("ctx-first-time").addEventListener("change", e => { cartState.first_time_buyer = e.target.checked; renderQuote(); });
+    $("ctx-round-rupee").addEventListener("change", e => { cartState.round_final_to_rupee = e.target.checked; renderQuote(); });
+    const updateSegs = () => {
+      const s = [];
+      if ($("ctx-seg-merit").checked) s.push("merit_top_1_pct");
+      if ($("ctx-seg-air").checked) s.push("air_top_500");
+      cartState.segments = s;
+      renderQuote();
+    };
+    $("ctx-seg-merit").addEventListener("change", updateSegs);
+    $("ctx-seg-air").addEventListener("change", updateSegs);
+
+    // Coupons
+    const addCoupon = () => {
+      const code = $("coupon-input").value.trim().toUpperCase();
+      if (!code) return;
+      if (!cartState.coupons.includes(code)) cartState.coupons.push(code);
+      $("coupon-input").value = "";
+      renderAll();
+    };
+    $("btn-add-coupon").addEventListener("click", addCoupon);
+    $("coupon-input").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addCoupon(); } });
+
+    // Issue & retain quote
+    $("btn-record-quote").addEventListener("click", () => {
+      if (!lastQuoteObj) { showToast("Add an item first before issuing a quote.", "warning"); return; }
+      const q = lastQuoteObj;
+      quoteCounter++;
+      const now = new Date().toISOString();
+      retentionRecords.set(`quote:${q.quote_id}`, {
+        entity_type: "quote", entity_id: q.quote_id,
+        payload: {
+          quote_id: q.quote_id,
+          billing_state: q.billing_state,
+          grand_total: paisaToStr(q.grand_total),
+          total_discount: paisaToStr(q.total_discount),
+          total_tax: paisaToStr(q.total_tax)
+        },
+        created_at: now, updated_at: now, retention_until: calcRetentionUntil(now),
+        is_deleted: false, deleted_at: null, deleted_by: null, delete_reason: null,
+        restored_at: null, restored_by: null, restore_reason: null
+      });
+      addAudit("quote", q.quote_id, "QUOTE_ISSUED", "checkout_ui", `Grand total ₹${paisaToStr(q.grand_total)}`, null, { grand_total: paisaToStr(q.grand_total) }, now);
+      renderRetention();
+      showToast(`Retained ${q.quote_id} until ${calcRetentionUntil(now).slice(0, 10)} (+7 years).`);
+    });
+
+    // Export JSON
+    $("btn-export-json").addEventListener("click", () => {
+      if (!lastQuoteObj) { showToast("No active quote to export.", "warning"); return; }
+      const q = lastQuoteObj;
+      const serialized = {
+        ...q,
+        subtotal_ex_tax: paisaToStr(q.subtotal_ex_tax),
+        total_discount: paisaToStr(q.total_discount),
+        taxable_value: paisaToStr(q.taxable_value),
+        total_cgst: paisaToStr(q.total_cgst),
+        total_sgst: paisaToStr(q.total_sgst),
+        total_igst: paisaToStr(q.total_igst),
+        total_tax: paisaToStr(q.total_tax),
+        round_off: paisaToStr(q.round_off),
+        grand_total: paisaToStr(q.grand_total),
+        line_items: q.line_items.map(li => ({
+          ...li,
+          gross_ex_tax: paisaToStr(li.gross_ex_tax),
+          discount_total: paisaToStr(li.discount_total),
+          taxable_value: paisaToStr(li.taxable_value),
+          cgst_amount: paisaToStr(li.cgst_amount),
+          sgst_amount: paisaToStr(li.sgst_amount),
+          igst_amount: paisaToStr(li.igst_amount),
+          tax_total: paisaToStr(li.tax_total),
+          line_total: paisaToStr(li.line_total)
+        })),
+        applied_adjustments: q.applied_adjustments.map(a => ({
+          ...a,
+          base_amount: paisaToStr(a.base_amount),
+          discount_amount: paisaToStr(a.discount_amount)
+        }))
+      };
+      const blob = new Blob([JSON.stringify(serialized, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `${q.quote_id}.json`; a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${q.quote_id}.json with exact decimal strings.`);
+    });
+
+    // Config Editor
+    $("config-json-editor").value = JSON.stringify(activeConfig, null, 2);
+    const setCfgMsg = (msg, ok) => {
+      const el = $("config-message");
+      el.textContent = msg;
+      el.className = `px-4 sm:px-5 py-2.5 text-xs font-medium border-b border-[var(--border)] ${ok ? "text-[var(--success)]" : "text-[var(--error)]"}`;
+      el.classList.remove("hidden");
+    };
+    $("btn-apply-config").addEventListener("click", () => {
+      try {
+        const parsed = validateConfig(JSON.parse($("config-json-editor").value));
+        activeConfig = parsed;
+        configChecksum = sha256(canonicalJson(activeConfig)).slice(0, 16);
+        syncConfigToRetention(activeConfig);
+        setCfgMsg(`Config validated & applied (SHA ${configChecksum.slice(0, 8)}). Live simulator updated with zero code changes!`, true);
+        renderAll();
+      } catch (err) {
+        setCfgMsg(`Validation Error: ${err.message}`, false);
+      }
+    });
+    $("btn-reset-config").addEventListener("click", () => {
+      activeConfig = structuredClone(DEFAULT_CONFIG);
+      configChecksum = sha256(canonicalJson(activeConfig)).slice(0, 16);
+      $("config-json-editor").value = JSON.stringify(activeConfig, null, 2);
+      setCfgMsg("Reset to default config/pricing_rules.yaml equivalent.", true);
+      renderAll();
+    });
+    $("btn-demo-clat").addEventListener("click", () => {
+      try {
+        const cur = JSON.parse($("config-json-editor").value);
+        if (!cur.gst_slabs.some(s => s.id === "gst_law_bare_acts_3")) {
+          cur.gst_slabs.push({ id: "gst_law_bare_acts_3", name: "CLAT Bare Acts Kit (3%)", hsn_sac: "4901", rate_percent: "3", categories: ["law_bare_acts"] });
+        }
+        if (!cur.coupon_rules.some(c => c.code === "CLAT2027")) {
+          cur.coupon_rules.push({
+            id: "coupon_clat2027", code: "CLAT2027", name: "CLAT 2027 Launch 15% Off",
+            kind: "PERCENT", value: "15", scope: "CART", priority: 18, stackable: true,
+            conditions: { exams: ["CLAT"] }
+          });
+        }
+        $("config-json-editor").value = JSON.stringify(cur, null, 2);
+        $("btn-apply-config").click();
+      } catch (err) {
+        setCfgMsg(`Could not inject demo rule: ${err.message}`, false);
+      }
+    });
+
+    // Retention controls
+    $("ret-filter-type").addEventListener("change", renderRetention);
+    $("ret-filter-status").addEventListener("change", renderRetention);
+    const showRetBanner = (msg, tone) => {
+      const b = $("retention-banner");
+      b.textContent = msg;
+      b.style.borderColor = tone === "error" ? "var(--error)" : tone === "warning" ? "var(--warning)" : "var(--success)";
+      b.className = "px-4 py-3 rounded-lg border bg-[var(--card)] text-xs font-medium text-[var(--foreground)]";
+    };
+    $("btn-test-hard-delete").addEventListener("click", () => {
+      showRetBanner("BLOCKED by SQLite BEFORE DELETE trigger: 'Hard deletes are forbidden: 7-year retention policy (use soft_delete)'.", "error");
+      showToast("Hard delete blocked by 7-year retention policy.", "error");
+    });
+    $("btn-verify-chain").addEventListener("click", () => {
+      const res = verifyAuditChain();
+      if (res.ok) showRetBanner(`Audit chain verified: all ${res.count} SHA-256 hash links are intact and untampered.`, "success");
+      else showRetBanner(`AuditIntegrityError: ${res.error}`, "error");
+    });
+    $("btn-simulate-tamper").addEventListener("click", () => {
+      if (auditEvents.length < 2) return;
+      if (tamperedIndex === -1) {
+        tamperedIndex = 1;
+        auditEvents[tamperedIndex]._origActor = auditEvents[tamperedIndex].actor;
+        auditEvents[tamperedIndex].actor = "mallory_tampered";
+        const res = verifyAuditChain();
+        $("btn-simulate-tamper").textContent = "Restore Tampered Event";
+        showRetBanner(`Simulated out-of-band tampering on event #${auditEvents[tamperedIndex].event_id} → verifyAuditChain() detected: ${res.error}`, "warning");
+      } else {
+        auditEvents[tamperedIndex].actor = auditEvents[tamperedIndex]._origActor;
+        delete auditEvents[tamperedIndex]._origActor;
+        tamperedIndex = -1;
+        $("btn-simulate-tamper").textContent = "Simulate Tamper";
+        showRetBanner("Restored audit event; click 'Verify SHA-256 Chain' to confirm integrity.", "success");
+      }
+      renderRetention();
+    });
+
+    // Boot with JEE sample preset (matches config/sample_cart.json!)
+    loadPreset("jee");
+  })();
+  </script>
+</body>
+</html>
