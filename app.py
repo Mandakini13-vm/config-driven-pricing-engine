@@ -39,7 +39,7 @@ class ItemInput(BaseModel):
     exam: str = "JEE"
     course_type: str = "full_course"
     category: str = "online_coaching"
-    unit_price: str = Field(pattern=r"^\\d+(?:\\.\\d{1,2})?$")
+    unit_price: str = Field(pattern=r"^\d+(?:\.\d{1,2})?$")
     quantity: int = Field(default=1, ge=1, le=100)
     tax_inclusive: bool = False
     gst_slab_id: str | None = None
